@@ -257,9 +257,10 @@ function stain(point,center,width,height,phase,reverse=true){
   return surface(9,30,(r,u)=>{
     const a=tau*u,shape=.84+.10*Math.sin(a*3+phase)+.068*Math.cos(a*5+phase)+.042*Math.sin(a*9+phase*.8);
     const x=center[0]+(Math.cos(a)+.24*Math.sin(a))*width*r*shape,y=center[1]+Math.sin(a)*height*r*shape;
-    const sheen=.79+.11*Math.sin(y*43+2*Math.sin(x*19)+phase)+.10*Math.cos(13*x+8*y+phase);
+    const sheen=.65+.21*Math.sin(y*43+2*Math.sin(x*19)+phase)+.14*Math.cos(13*x+8*y+phase);
     const edge=.76+.06*Math.cos(3*a+phase);
-    return [...point(x,y),rgba(pigment.clone().multiplyScalar(sheen),(1-smooth(r,edge,1))*(.94+.05*Math.sin(y*29+x*17+phase)))];
+    const tint=pigment.clone().multiplyScalar(sheen).lerp(color('#5c5396'),.42*smooth(sheen,.76,1));
+    return [...point(x,y),rgba(tint,(1-smooth(r,edge,1))*(.94+.05*Math.sin(y*29+x*17+phase)))];
   },{reverse});
 }
 
@@ -270,10 +271,13 @@ function buildOil(point,model){
     stain(skin,[1.02,.69],.39,.35,3),stain(skin,[.07,.53],.37,.21,5),
     stain(skin,[-1.09,.81],.34,.36,4),
     stain(skin,[2.73,.83],.53,.40,5),stain(skin,[2.08,1.3],.33,.27,4),
+    stain(skin,[-2.71,1.34],.61,.54,8),stain(skin,[-.37,1.58],.26,.33,6),
+    stain(skin,[.94,1.12],.24,.21,7),stain(skin,[.44,.78],.20,.19,4),
   ]);
   const wings=[-1,1].map(side=>{
     const onWing=(a,t)=>wingPoint(model,side,t,a,.017);
-    return merge([stain(onWing,[1.73,.54],.96,.36,side+2,side>0),stain(onWing,[4.9,.47],.66,.29,side+4,side>0)]);
+    return merge([stain(onWing,[1.73,.54],.96,.36,side+2,side>0),stain(onWing,[4.9,.47],.66,.29,side+4,side>0),
+      stain(onWing,[3.11,.63],.84,.28,side+1,side>0),stain(onWing,[3.2,.21],.55,.11,side+3,side>0)]);
   });
   return [body,...wings];
 }
@@ -307,7 +311,7 @@ export function createPenguinFactory(){
     root.add(torso);root.scale.setScalar(scale);torso.add(left,right);
     left.rotation.z=-.29;right.rotation.z=.29;
     const feet=[new THREE.Group(),new THREE.Group()];torso.add(...feet);
-    const stainMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.28,metalness:.13,transparent:true,opacity:0,visible:false,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
+    const stainMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.28,metalness:.13,transparent:true,side:THREE.DoubleSide,opacity:0,visible:false,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
     stains.add(stainMat);
     let name=chick?'chick':Object.hasOwn(speciesModels,species)&&species!=='chick'?species:'gentoo';
     let level=Object.hasOwn(detail,quality)?quality:'medium';
@@ -337,6 +341,11 @@ export function createPenguinFactory(){
     applyModel(first);
     return {
       root,torso,left,right,feet,stainMat,
+      blink(amount){
+        const eyeHeight=speciesModels[name].eyeY;
+        ocular.scale.y=1-.93*THREE.MathUtils.clamp(amount,0,1);
+        ocular.position.y=eyeHeight*(1-ocular.scale.y);
+      },
       billTip(target){
         const [baseY,baseZ,length]=speciesModels[name].bill;
         return torso.localToWorld(target.set(0,baseY-.078,baseZ+length));

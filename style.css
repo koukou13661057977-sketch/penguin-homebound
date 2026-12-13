@@ -463,3 +463,184 @@ body.booth .species-select { max-width: 355px }
 
 .language-picker { font-family: inherit; color: inherit; cursor: pointer }
 .language-picker:focus-visible { outline: 3px solid #db5d34; outline-offset: 4px }
+
+/* Booth film, driven by the live 3D scene without a scored run. */
+#showreel:not([hidden]){position:fixed;inset:0;width:100%;height:100%;z-index:1500;display:flex;flex-direction:column;align-items:center;justify-content:space-between;padding:7dvh 6vw;background:linear-gradient(180deg,#032937b5,transparent 36%,transparent 63%,#042833ae);border:none;cursor:pointer;color:white;font-family:inherit;text-align:center;touch-action:manipulation}
+.reel-heading{display:grid;gap:10px;text-shadow:0 2px 20px #042a3eaa}
+.reel-heading small{font:700 12px system-ui;letter-spacing:.38em}
+.reel-heading strong{font-size:clamp(25px,4vw,54px);line-height:1.2}
+.reel-action{font-size:clamp(16px,2vw,26px);background:#fff3c9;color:#143946;font-weight:700;padding:15px 30px;border-radius:50px;box-shadow:0 6px 32px #0b354345}
+#reel-podium:not([hidden]){border-radius:22px;padding:clamp(14px,3vw,34px);min-width:min(78vw,390px);background:#072e3ce8;box-shadow:0 8px 45px #00283c40;font-size:clamp(14px,2vw,22px);color:#ffe39a}
+#reel-list{display:block;white-space:pre-line;color:white;line-height:2;font-variant-numeric:tabular-nums;margin-top:8px}
+body:has(#showreel:not([hidden])) :is(.intro,.site-header,#home,.brand,.top-actions,.scene-caption,.vignette,.home-screen){visibility:hidden}
+@media(max-height:490px){#showreel:not([hidden]){padding:4dvh 3vw}.reel-heading{gap:4px}.reel-action{padding:8px 18px}#reel-podium:not([hidden]){padding:8px 20px;font-size:14px}}
+
+/* Blue Planet · field station */
+#planet{color:#114855;text-decoration:none;font-weight:650;white-space:nowrap}
+#planet:before{content:'◈ ';color:#147e86}
+body.playing #planet,#planet[hidden],.scene-caption{display:none}
+body .intro .intro-copy,body.booth .intro .intro-copy{display:block!important;font-size:14px;font-weight:550;color:#234b55;line-height:1.5;margin:0 0 16px}
+body .intro .intro-links,body.booth .intro .intro-links{align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;margin-top:12px}
+body .intro .intro-links button,body.booth .intro .intro-links button{margin:0;padding:5px 0;font-size:12px}
+body .intro .intro-links #booth-staff{order:4}
+body .intro .primary,body.booth .intro #start{background:#d65328;border-radius:13px;font-size:19px;padding:16px 22px;box-shadow:0 7px 22px #ab552724}
+body .intro .primary:hover,body.booth .intro #start:hover{background:#bc3e17}
+body .intro #continue{background:#153e48}
+body .intro .species-select button{border-radius:13px}
+body .intro .species-trait{font-size:11px}
+body .intro .species-name{font-size:12px}
+body .intro .species-select button[aria-pressed=true]{background:#124451;box-shadow:0 4px 16px #032b3b1f}
+body .intro #save-note{margin-top:8px}
+body .intro .difficulty-options button{border-radius:9px}
+#aurora-title{font-size:clamp(16px,2.5vw,36px);color:white;letter-spacing:.05em;text-shadow:0 2px 12px #024456;background:linear-gradient(110deg,#0b4c6ac9,#0b534dce);padding:10px 18px;border-radius:18px}
+#result-dialog.aurora{background:radial-gradient(ellipse at 15% 0%,#b3efdd,transparent 48%),linear-gradient(135deg,#f1fdfb,#edf3ff);border:2px solid #aff7df;box-shadow:0 0 65px #84fbd664}
+#result-dialog.aurora #result-title{color:#0a525c}
+.extra-help{margin:14px 0 20px;font-size:14px;color:#315b64;line-height:1.7}
+.extra-help summary{cursor:pointer;font-weight:600}
+@media(min-width:561px) and (min-height:500px){
+ body:not(.playing) .vignette{background:linear-gradient(90deg,#f3fafb 0%,#ebf6f8eb 25%,#edf8f9b0 35%,transparent 58%)}
+ body #intro.intro{top:calc(50% + 24px);transform:translateY(-50%);bottom:auto;max-height:calc(100dvh - 102px);padding:2px 6px 4px 0;width:min(41vw,390px);scrollbar-width:thin}
+ body #intro.intro>*:not(.booth-banner){max-width:none;width:100%}
+ body #intro.intro h1{display:flex;align-items:baseline;flex-wrap:wrap;gap:0 .23em;font-size:clamp(34px,4.1vw,66px);line-height:1.14;margin:0 0 12px}
+ body #intro.intro h1>span{font-size:.83em;margin:0}
+ body #intro.intro .booth-banner{margin-bottom:10px;padding:5px 11px;font-size:11px}
+ body #intro.intro fieldset{margin-bottom:12px}
+ body #intro.intro .play-options{margin-bottom:0}
+ body #intro.intro .species-select button::before{width:min(88%,8dvh)}
+ body #intro.intro legend{font-size:12px;color:#345864}
+}
+@media(max-height:755px) and (min-width:561px) and (min-height:500px){
+ body #intro.intro fieldset{margin-bottom:9px}
+ body #intro.intro .primary{padding:12px 18px;min-height:45px;margin-bottom:2px}
+ body #intro.intro h1{font-size:clamp(32px,5.8vh,46px);margin-bottom:6px}
+ body #intro.intro .intro-copy{margin-bottom:9px}
+ body #intro.intro .intro-links{margin-top:6px}
+ body #intro.intro .difficulty-options button{min-height:38px;padding:9px}
+ body #intro.intro .species-select button{padding:6px 3px}
+ body #intro.intro #save-note{display:none}
+}
+@media(max-width:770px){
+ body .brand{display:none}
+ .top-actions{gap:5px}
+ .top-actions .icon-button{font-size:11px;padding:8px}
+}
+@media(max-width:560px){
+ body:not(.playing) .top-actions{inset:12px 8px auto;justify-content:center}
+ body:not(.playing) .vignette{background:linear-gradient(0deg,#eff9fafc 45%,#eff9faca 62%,transparent 78%)}
+ body #intro.intro{max-height:calc(100dvh - 75px);bottom:9px;padding-bottom:3px;scrollbar-width:thin}
+ body #intro.intro h1,body #intro.intro h1>span{display:inline;font-size:30px;margin:0}
+ body:lang(en) #intro.intro h1>span{margin-left:.21em}
+ body #intro.intro .intro-copy{margin:8px 0;font-size:12px}
+ body #intro.intro .booth-banner{margin:0 0 5px;font-size:10px}
+ body #intro.intro .primary{min-height:46px;padding:12px 15px;font-size:17px}
+ body #intro.intro fieldset,body #intro.intro .play-options{margin-bottom:6px}
+ body #intro.intro .intro-links{margin-top:5px}
+ body #intro.intro .intro-links button{font-size:11px}
+ body #intro.intro #save-note{display:none}
+ body #intro.intro .species-select button::before{width:45px}
+}
+@media(max-width:380px){#planet:before{content:''}.top-actions .icon-button{padding:7px 5px;font-size:10px}}
+
+@media(max-width:560px){
+ body:not(.playing) .vignette{background:linear-gradient(0deg,#eff9fa 40%,#eff9faf0 51%,transparent 65%)}
+ body #intro.intro{max-height:calc(100dvh - 240px)}
+ body.playing #toast:not(.hidden){top:32%;bottom:auto;max-width:52vw;left:4vw;transform:translateY(-50%);font-size:11px;pointer-events:none}
+}
+@media(max-width:560px) and (max-height:744px){
+ body #intro.intro{max-height:calc(100dvh - 147px);border-radius:12px;padding:9px 12px 8px;background:#f1f9faf0;width:94%;left:3%}
+ body #intro.intro .booth-banner,body #intro.intro .intro-copy{display:none!important}
+ body #intro.intro h1,body #intro.intro h1>span{font-size:24px}
+ body #intro.intro .species-select button::before{width:35px}
+ body #intro.intro legend{margin-bottom:2px}
+ body #intro.intro .difficulty-options button{padding:6px 3px;min-height:32px}
+ body #intro.intro .species-trait{font-size:10px}
+ body #intro.intro .primary{min-height:42px;padding:10px 14px}
+}
+
+@media(max-width:560px){
+ #hud:has(#tutorial:not(.hidden)) #toast{display:none}
+ #hud .chapter{max-width:calc(100vw - 170px)}
+}
+@media(max-width:560px) and (max-height:730px){
+ body:not(.booth) #hud .status-card{top:58px;width:124px;padding:9px 10px}
+ body:not(.booth) #hud .stat{margin-bottom:5px}
+ #hud .stat>span{margin-bottom:4px}
+ #hud .food-stat{padding-top:3px;margin-top:4px}
+ #hud .food-stat b{font-size:16px}
+ #hud .food-stat>small,#hud .insulation-note,#hud .map-legend,#hud #autosave{display:none}
+ #hud .route-card{padding:8px;bottom:87px;width:120px}
+ #hud #route-map{height:60px;width:auto;margin:5px auto}
+ #hud .route-track{margin:6px 0}
+ #hud .route-labels{margin-top:5px}
+ body:not(.booth) #hud .chapter{top:66px;left:12px}
+ body:not(.booth) #tutorial{left:12px;top:115px;bottom:auto;transform:none;width:calc(100% - 160px);padding:10px}
+ body:not(.booth) #tutorial>span{display:none}
+ body:not(.booth) #tutorial-copy{line-height:1.45;margin:0 0 7px}
+ body:not(.booth) #hud #toast{max-width:calc(100vw - 162px);top:28%}
+}
+
+@media(max-width:560px){
+ body.booth #hud .route-card{bottom:120px}
+ #homecoming-controls #aurora-title{position:absolute;bottom:55px;text-align:center;white-space:nowrap}
+}
+@media(max-width:560px) and (max-height:730px){
+ body.booth #booth-hud{top:55px}
+ #booth-hud>div{padding:6px 10px}
+ #booth-hud b{font-size:23px;line-height:1.1}
+ #booth-hud .booth-player b{font-size:17px}
+ body.booth #hud .chapter,body.booth #hud .status-card{top:123px}
+ body.booth #hud .status-card{padding:8px}
+ body.booth #hud #tutorial{left:12px;top:167px;width:min(190px,calc(100vw - 145px));padding:9px 10px}
+ body.booth #hud #tutorial-copy{line-height:1.3;margin:0 0 4px}
+ body.booth #tutorial .booth-practice p{margin:5px 0!important}
+ body.booth #tutorial .primary{min-height:38px;padding:8px}
+}
+
+@media(min-width:561px) and (max-height:500px) and (orientation:landscape){
+ body .brand{display:none}
+ body .top-actions{top:6px;right:10px;gap:4px}
+ body .top-actions .icon-button{font-size:11px;padding:8px}
+ body #intro.intro{top:43px;bottom:auto;left:3%;transform:none;display:block;max-height:calc(100dvh - 47px);width:min(52%,480px);overflow:auto;padding:2px 6px 10px 0}
+ body #intro.intro .intro-copy,body #intro.intro .booth-banner,body #intro.intro #save-note{display:none!important}
+ body #intro.intro h1,body #intro.intro h1>span{display:inline;margin:0;font-size:24px;line-height:1.2}
+ body:lang(en) #intro.intro h1>span{margin-left:.2em}
+ body #intro.intro .play-options{margin:4px 0 0;gap:7px}
+ body #intro.intro fieldset{max-width:none;margin:0 0 5px;min-width:0}
+ body #intro.intro legend{margin:0 0 2px;font-size:10px}
+ body #intro.intro fieldset button{min-height:30px;padding:5px 2px;font-size:11px}
+ body #intro.intro .species-select button::before{width:28px;margin:0 auto}
+ body #intro.intro .species-trait{font-size:10px}
+ body #intro.intro #start{min-height:38px;padding:9px 14px;margin-top:1px;font-size:16px;max-width:none}
+ body #intro.intro .intro-links{margin-top:4px;gap:6px}
+ body #intro.intro .intro-links button{font-size:11px}
+ body.booth #booth-hud{width:min(415px,calc(100vw - 303px));left:10px;top:7px}
+ #booth-hud>div{padding:6px 9px}
+ #booth-hud b{font-size:20px}
+ #booth-hud .booth-player b{font-size:15px}
+ body.booth #hud .chapter,body.booth #hud .status-card{top:72px}
+ body.booth #hud #tutorial,body:not(.booth) #hud #tutorial{left:12px;top:115px;width:30vw;bottom:auto;transform:none;padding:8px 11px}
+ #hud #tutorial #tutorial-copy{font-size:11px;margin:0 0 3px;line-height:1.4}
+ #tutorial .booth-practice p{margin:4px 0!important;line-height:1.3!important}
+ body.booth #tutorial .primary{min-height:34px;padding:6px}
+ #hud .touch-pad{bottom:10px}
+ #hud .controls-dock{right:12px;bottom:10px;left:auto;transform:none;max-width:calc(100vw - 192px)}
+}
+
+@media(min-width:561px) and (max-height:500px) and (orientation:landscape){
+ #hud .status-card{right:12px;top:52px;width:137px;padding:8px 10px}
+ #hud .stat{margin:0 0 6px}
+ #hud .stat>span{font-size:10px;margin-bottom:3px}
+ #hud .food-stat{padding-top:4px}
+ #hud .food-stat b{font-size:17px}
+ #hud .food-stat>small,#hud .insulation-note,#hud .route-card,#hud #autosave,#hud .chapter>:not(h2),#hud:has(#tutorial:not(.hidden)) #toast{display:none}
+ #hud .chapter{top:50px;left:14px}
+ #hud .chapter h2{font-size:20px}
+ #hud .controls-dock{padding:5px 10px;gap:6px;justify-content:space-evenly;width:min(48vw,376px)}
+ #hud .controls-dock button{font-size:12px;min-height:35px;padding:4px}
+ #hud .controls-dock kbd,#hud .controls-dock>span{display:none}
+ #hud .controls-dock #view-hint{right:0;font-size:10px}
+ body #intro.intro .intro-copy{display:none!important}
+ body #intro.intro #species-select button{display:grid;grid-template-columns:31px 1fr;align-items:center;gap:2px}
+ body #intro.intro #species-select button::before{grid-row:1/span 2}
+ body #intro.intro .species-trait{padding:1px 2px;line-height:1.15}
+}

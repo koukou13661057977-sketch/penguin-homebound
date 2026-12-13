@@ -11,7 +11,7 @@ export const COAST_COPY = [
  ['过了雪脊就是家。留四条鱼给幼鸟。','过了雪脊就是家。留四条鱼给幼鸟。','Home is past the ridge. Save four fish for the chicks.', '過了雪脊就是家。留四條魚給幼鳥。'],
  ['幼鸟在等你。穿过漏油海峡，带 4 条鱼回巢。','幼鸟在等你。穿过漏油海峡，带 4 条鱼回巢。','Your chicks are waiting. Cross the oil channel and bring home 4 fish.', '幼鳥在等你。穿過漏油海峽，帶 4 條魚回巢。'],
  ['带 4 条鱼回巢。多捕的可以补充体力。','带 4 条鱼回巢。多捕的可以补充体力。','Bring home 4 fish. Eat the extras to recover energy.', '帶 4 條魚回巢。多捕的可以補充體力。'],
- ['本机自动保存 · 1.13','本机自动保存 · 1.13','Local autosave · 1.13', '本機自動保存 · 1.13'],
+ ['本机自动保存 · 2.0','本机自动保存 · 2.0','Local autosave · 2.0', '本機自動保存 · 2.0'],
  ['冰湾 → 觅食湾 → 漏油海峡 → 登陆口 → 归巢','冰湾 → 觅食湾 → 漏油海峡 → 登陆口 → 归巢','Ice Bay → Drift Bay → Oil Channel → Landing → Home', '冰灣 → 覓食灣 → 漏油海峽 → 登陸口 → 歸巢'],
  ['喂鱼 {0} / {1}','喂鱼 {0} / {1}','Feeding {0} / {1}', '餵魚 {0} / {1}'],
  ['查看成绩','查看成绩','View results','查看成績'],
@@ -107,3 +107,78 @@ export const COAST_COPY = [
  ['还差 {0} 条鱼。','还差 {0} 条鱼。','You needed {0} more fish.', '還差 {0} 條魚。'],
  ['已经到巢穴附近了。','已经到巢穴附近了。','You reached the area around the nest.', '已經到巢穴附近了。'],
 ];
+
+COAST_COPY.push(...[
+ [
+  "蓝色星球",
+  "蓝色星球",
+  "Blue Planet",
+  "藍色星球"
+ ],
+ [
+  "极光下的团聚",
+  "极光下的团聚",
+  "Under the Southern Lights",
+  "極光下的團聚"
+ ],
+ [
+  "轻触屏幕，选一只企鹅",
+  "轻触屏幕，选一只企鹅",
+  "Tap to pick a penguin",
+  "輕觸螢幕，選一隻企鵝"
+ ],
+ [
+  "绕开油膜",
+  "绕开油膜",
+  "Skirt the oil slick",
+  "繞開油膜"
+ ],
+ [
+  "幼鸟开饭啦",
+  "幼鸟开饭啦",
+  "Feeding time",
+  "幼鳥開飯了"
+ ],
+ [
+  "今日前三名",
+  "今日前三名",
+  "Today’s top three",
+  "今日三甲"
+ ],
+ [
+  "来当今天第一个到家的！",
+  "来当今天第一个到家的！",
+  "Be the first home today!",
+  "來當今天第一個回家的！"
+ ],
+ [
+  "WASD 移动，空格滑行。第一人称用 ← → 转头，触屏拖动右侧。",
+  "WASD 移动，空格滑行。第一人称用 ← → 转头，触屏拖动右侧。",
+  "Move with WASD, slide with Space. In first person, turn with ← → or drag on the right.",
+  "WASD 移動，空格滑行。第一人稱用 ← → 轉頭，觸屏拖動右側。"
+ ],
+ [
+  "游近金色小鱼。按 E 吃一条补体力，给幼鸟留 4 条。",
+  "游近金色小鱼。按 E 吃一条补体力，给幼鸟留 4 条。",
+  "Swim up to gold fish. Eat one with E for energy. Save 4 for your chicks.",
+  "游近金色小魚。按 E 吃一條補體力，給幼鳥留 4 條。"
+ ],
+ [
+  "沾油后失温更快。到橙色营地按 R，遇到受困同伴按 F。",
+  "沾油后失温更快。到橙色营地按 R，遇到受困同伴按 F。",
+  "Oily feathers lose heat faster. Press R at an orange camp or F near a stranded penguin.",
+  "沾油後失溫更快。到橙色營地按 R，遇到受困同伴按 F。"
+ ],
+ [
+  "渔网、游客和风雪",
+  "渔网、游客和风雪",
+  "Nets, visitors and snow",
+  "漁網、遊客和風雪"
+ ],
+ [
+  "缠网时按提示方向退出。等向导让路再上岸，到岩石背后避风。",
+  "缠网时按提示方向退出。等向导让路再上岸，到岩石背后避风。",
+  "Follow the arrow to escape a net. Wait for the guide to let you through. Shelter behind rocks.",
+  "纏網時按提示方向退出。等嚮導讓路再上岸，到岩石背後避風。"
+ ]
+]);

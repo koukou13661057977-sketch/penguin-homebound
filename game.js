@@ -1,11 +1,11 @@
-import {createScene,HOME_FEEDING_MS,HOME_CELEBRATION_START,homeFeedingProgress} from './scene.js?v=1.13.1';
-import {createRun,step,eat,rescue,interact,scoreRun,serializeRun,restoreRun,DIFFICULTIES,SPECIES_RULESET} from './rules.js?v=1.13.0';
-import {WORLD,getWorld,laneAt} from './world.js';
+import {createScene,HOME_FEEDING_MS,HOME_CELEBRATION_START,homeFeedingProgress} from './scene.js?v=2.0.0';
+import {createRun,step,eat,rescue,interact,scoreRun,serializeRun,restoreRun,DIFFICULTIES,SPECIES_RULESET} from './rules.js?v=2.0.0';
+import {WORLD,getWorld,laneAt,terrainAt} from './world.js';
 import {insideHazard} from './hazards.js';
-import {createProfile,ACHIEVEMENTS} from './profile.js?v=1.13.0';
-import {createAudio} from './audio.js?v=1.13.1';
-import {tr,getLanguage,setLanguage,initLanguage,applyLanguage,GAME_LANGUAGES} from './i18n.js?v=1.13.1';
-import {createBooth} from './booth.js?v=1.13.0';
+import {createProfile,ACHIEVEMENTS} from './profile.js?v=2.0.0';
+import {createAudio} from './audio.js?v=2.0.0';
+import {tr,getLanguage,setLanguage,initLanguage,applyLanguage,GAME_LANGUAGES} from './i18n.js?v=2.0.0';
+import {createBooth} from './booth.js?v=2.0.0';
 import {
  screenToWorld,worldToScreenAxes,viewToWorld,worldToViewAxes,
  FIRST_PERSON_PITCH,wrapViewYaw,clampViewPitch,
@@ -89,9 +89,11 @@ function checkpoint(){
  try{const snapshot=serializeRun(state);profile.setCheckpoint(snapshot);text('autosave',profile.available?'已保存到本机':'当前浏览器无法保存');return profile.available;}catch{text('autosave','本次旅程暂时无法保存');return false;}
 }
 function refreshMenu(){
+ $('planet').href='https://koukou13661057977-sketch.github.io/turtles-choice/blue/?lang='+getLanguage()+'&mode='+(boothMode?'booth':'normal');
+ $('planet').hidden=globalThis.location?.protocol==='file:';
  const saved=boothMode?null:safeRestore(profile.getCheckpoint());$('continue').classList.toggle('hidden',!saved);
  if(saved){const chapter=WORLD.chapters[saved.stage];$('continue').innerHTML='';const label=document.createElement('span');label.textContent=tr(`继续 · ${chapter.title}`);const arrow=document.createElement('span');arrow.textContent='↗';$('continue').append(label,arrow);}
- text('save-note',profile.available?'本机自动保存 · 1.13':'此浏览器无法保存 · 当前页面仍可完整游玩');
+ text('save-note',profile.available?'本机自动保存 · 2.0':'此浏览器无法保存 · 当前页面仍可完整游玩');
  if(boothMode){text('save-note','每位玩家重新开始 · 今日成绩保存在本机');text('booth-banner',`摊位体验 · ${DIFFICULTIES[difficulty].label}难度 · ${booth.data.settings.duration} 秒`);}
  text('show-board',boothMode?'今日排行榜':'旅程记录');
  document.querySelectorAll('[data-difficulty]').forEach(b=>{const selected=b.dataset.difficulty===difficulty;b.classList.toggle('selected',selected);b.setAttribute('aria-pressed',String(selected));});
@@ -278,6 +280,9 @@ function finish(){
  syncViewControls();
  $('context-panel').classList.remove('visible');$('toast').classList.remove('visible');$('treatment').classList.add('hidden');
  const won=state.status==='won',result={...scoreRun(state),runId:state.runId,date:new Date().toLocaleDateString(DATE_LOCALES[getLanguage()])};state.won=won;
+ // Evaluate final, unrounded oil, not the peak shown in the trip summary.
+ state.auroraEnding=won&&state.food>=8&&state.signalsReported>=1&&state.oil<20;
+ $('result-dialog').classList.toggle('aurora',state.auroraEnding);
  let recorded;if(boothMode){recorded=booth.recordRun({...result,...boothEntry});boothPhase='result';}else{profile.clearCheckpoint();recorded=profile.recordRun(result);}
  resultView={result,recorded};renderResult(result,recorded);
  resultElapsed=0;
@@ -290,10 +295,12 @@ function finish(){
 }
 function updateFeedingCount(){
  const {total,served,celebrating}=homeFeedingProgress(state.food,homecomingVisualTime());
+ $('aurora-title').classList.toggle('hidden',!state.auroraEnding||homecomingVisualTime()<8.5);
  text('home-feeding',`喂鱼 ${served} / ${total}`);
  $('home-feeding').classList.toggle('hidden',celebrating&&!reducedHomecoming);
 }
-function homecomingVisualTime(){return reducedHomecoming||resultElapsed===null?HOME_FEEDING_MS/1000:resultElapsed;}
+function endingLength(){return state.auroraEnding?12:HOME_FEEDING_MS/1000;}
+function homecomingVisualTime(){return reducedHomecoming||resultElapsed===null?endingLength():resultElapsed;}
 function showResult(now){
  if(mode!=='result'||resultElapsed===null||$('booth-staff-dialog').open)return;
  resultElapsed=null;
@@ -306,7 +313,7 @@ function showResult(now){
 function renderResult(result,recorded){
  const won=state.status==='won';
  text('result-eyebrow',won?'★'.repeat(result.rating||1):'');
- text('result-title',won?'到家了':state.lostReason==='time'?'时间到了':state.temperature<=0?'体温过低':'体力耗尽');
+ text('result-title',state.auroraEnding?'极光下的团聚':won?'到家了':state.lostReason==='time'?'时间到了':state.temperature<=0?'体温过低':'体力耗尽');
  const distance=Math.round(Math.hypot(state.goal.x-state.x,state.goal.z-state.z));
  const missingFish=Math.max(0,state.requiredFood-state.food);
  text('result-copy',won?'幼鸟可以开饭了。':distance>5?`离巢穴还有 ${distance} 米。`:missingFish?`还差 ${missingFish} 条鱼。`:'已经到巢穴附近了。');
@@ -527,6 +534,7 @@ for(const name of ['pointerup','pointercancel','lostpointercapture']){
  viewSurface.addEventListener(name,event=>{if(lookDrag?.id===event.pointerId)lookDrag=null;});
 }
 addEventListener('keydown',e=>{
+ if(reelStart!==null){e.preventDefault();endReel();return;}
  markActivity();if(boothMode&&e.key.toLowerCase()==='f8'){e.preventDefault();openStaff();return;}
  const k=e.key.toLowerCase();
  if(mode==='result'&&state.won&&resultElapsed!==null&&k==='escape'&&!e.repeat&&!$('booth-staff-dialog').open){
@@ -551,6 +559,55 @@ function movementInput(elapsed){
  const vertical=Number(keys.has('w')||keys.has('arrowup')||touch.has('up'))
   -Number(keys.has('s')||keys.has('arrowdown')||touch.has('down'));
  return {...moveInView(horizontal,vertical),slide:keys.has(' ')||slideHeld};
+}
+// Attract mode animates a disposable visual state. It never starts a booth entry.
+let reelStart=null,reelShot=-1,reelRun;
+function endReel(){
+ if(reelStart===null)return;
+ reelStart=null;reelRun=null;reelShot=-1;$('showreel').hidden=true;markActivity();
+ $('start').focus?.({preventScroll:true});
+}
+$('showreel').onclick=endReel;
+addEventListener('pointermove',()=>{if(mode==='intro'){markActivity();endReel();}});
+addEventListener('wheel',()=>{if(mode==='intro'){markActivity();endReel();}},{passive:true});
+function attract(now){
+ if(!boothMode||mode!=='intro'||document.hidden||document.querySelectorAll('dialog[open]').length){
+  if(mode==='intro')markActivity();
+  endReel();return null;
+ }
+ if(reelStart===null){
+  if(now-lastActivity<20000)return null;
+  reelStart=now;
+  $('showreel').hidden=false;text('reel-wake','轻触屏幕，选一只企鹅');
+  $('showreel').focus?.({preventScroll:true});
+ }
+ const still=settings.reducedMotion||globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+ const t=(now-reelStart)/1000%25,shot=still?2:t<9?0:t<18.2?1:2;
+ if(shot!==reelShot){
+  reelShot=shot;
+  reelRun=createRun(difficulty,{species:selectedSpecies(),mode:'booth'});
+  text('reel-title',['绕开油膜','幼鸟开饭啦','今日前三名'][shot]);
+  $('reel-podium').hidden=shot!==2;
+  if(shot===2){
+   const duration=booth.data.settings.duration;
+   const top=booth.getRecords(difficulty,duration).slice(0,3);
+   $('reel-group').textContent=tr(DIFFICULTIES[difficulty].label)+' · '+duration+' s';
+   $('reel-list').textContent=top.map((r,i)=>(i+1)+'   '+tr('玩家 '+String(r.number).padStart(4,'0'))+'   '+r.food+' 🐟   '+r.oil+'%').join('\n')||tr('来当今天第一个到家的！');
+  }
+ }
+ const v=reelRun;
+ if(shot===0){
+  const world=activeWorld(),phase=(t-4)*.95;
+  v.z=world.zScale*(168+7.6*t);v.x=2.8*Math.sin(phase);
+  v.terrain=terrainAt(v.x,v.z,world);v.slide=v.terrain==='ice';v.stage=2;v.time=t;
+  v.speed=7.6*world.zScale;v.heading=Math.atan2(2.66*Math.cos(phase),v.speed);v.moving=true;
+  v.current={x:.8,z:.2};
+ }else{
+  v.z=v.goal.z;v.x=v.goal.x;v.stage=4;v.won=true;v.status='won';v.food=6;
+  v.homeFeedingTime=shot===1?t-9:HOME_FEEDING_MS/1000;
+  v.reducedHomecoming=!!still;
+ }
+ return v;
 }
 function loop(now){
  requestAnimationFrame(loop);const elapsed=Math.max(0,(now-last)/1000),dt=Math.min(.05,elapsed);last=now;
@@ -597,9 +654,9 @@ function loop(now){
  updateBoothLifecycle(now);
  const resultPending=mode==='result'&&resultElapsed!==null;
  const homecoming=mode==='result'&&state.won;
- const resultDuration=homecoming?(reducedHomecoming?REDUCED_HOMECOMING_SECONDS:HOME_FEEDING_MS/1000):.5;
+ const resultDuration=homecoming?(reducedHomecoming?REDUCED_HOMECOMING_SECONDS:endingLength()):.5;
  const scenePaused=paused||document.hidden||$('booth-staff-dialog').open;
- let fishServed=false,celebrationStarted=false;
+ let fishServed=false,celebrationStarted=false,auroraCue=false;
  if(resultPending&&!scenePaused){
   const before=resultElapsed;
   resultElapsed=Math.min(resultDuration,resultElapsed+Math.min(.1,elapsed));
@@ -607,6 +664,7 @@ function loop(now){
    updateFeedingCount();
    if(!reducedHomecoming){
     fishServed=homeFeedingProgress(state.food,resultElapsed).served>homeFeedingProgress(state.food,before).served;
+    auroraCue=state.auroraEnding&&before<8.5&&resultElapsed>=8.5;
     celebrationStarted=before<HOME_CELEBRATION_START&&resultElapsed>=HOME_CELEBRATION_START;
    }
   }
@@ -616,10 +674,12 @@ function loop(now){
   visual.homeFeedingTime=homecomingVisualTime();
   visual.reducedHomecoming=reducedHomecoming;
  }
- scene.render(visual,scenePaused?0:dt);audio.update(visual,dt);
+ const reel=attract(now);
+ scene.render(reel||visual,scenePaused?0:dt);audio.update(reel?{paused:true}:visual,dt);
  if(fishServed)audio.cue('served');
+ if(auroraCue)audio.cue('aurora');
  if(celebrationStarted)audio.cue('celebrate');
  if(resultPending&&resultElapsed>=resultDuration-1e-8)showResult(now);
 }
-try{syncBoothLayout();scene=createScene($('world'),{...settings,world:activeWorld()});applySettings();refreshMenu();addEventListener('resize',()=>scene.resize());requestAnimationFrame(loop);}catch(err){console.error(err);$('error').classList.remove('hidden');$('start').disabled=true;$('continue').disabled=true;}
+try{markActivity();syncBoothLayout();scene=createScene($('world'),{...settings,world:activeWorld()});applySettings();refreshMenu();addEventListener('resize',()=>scene.resize());requestAnimationFrame(loop);}catch(err){console.error(err);$('error').classList.remove('hidden');$('start').disabled=true;$('continue').disabled=true;}
 

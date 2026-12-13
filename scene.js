@@ -1,12 +1,13 @@
 import * as THREE from './vendor/three.module.js';
 import { getWorld,laneAt,waterClearanceAt,FISH_CLEARANCE } from './world.js';
-import { tr, getLanguage } from './i18n.js?v=1.13.1';
+import { tr, getLanguage } from './i18n.js?v=2.0.0';
 import { CAMERA_OFFSET } from './controls.js';
-import { createPenguinFactory } from './penguin.js';
+import { createPenguinFactory } from './penguin.js?v=2.0.0';
+import { createSky, oceanLight, createResponse, createInlet, createFlock } from './polar-art.js?v=2.0.0';
 import { createFieldWorkerFactory } from './field-worker.js';
 import { WATER_LEVEL,createWaterClipping,addPassageBanks,addHazardModels } from './hazard-scene.js';
 
-const PREVIEW_CAMERA_OFFSET=Object.freeze({x:25,y:33,z:-37});
+const PREVIEW_Z=-72;
 export const HOME_FEEDING_MS=9200;
 export const HOME_CELEBRATION_START=6.45;
 const HOME_APPROACH=1.35;
@@ -73,16 +74,16 @@ function paintSlick(ctx,size){
     const y=58+i*12;
     const sheen=ctx.createLinearGradient(32,y-12,228,y+31);
     sheen.addColorStop(0,'rgba(99,130,167,0)');
-    sheen.addColorStop(.27,'rgba(101,114,171,.46)');
-    sheen.addColorStop(.52,'rgba(167,112,154,.5)');
-    sheen.addColorStop(.73,'rgba(154,143,91,.45)');
+    sheen.addColorStop(.27,'rgba(63,157,207,.78)');
+    sheen.addColorStop(.52,'rgba(205,113,194,.72)');
+    sheen.addColorStop(.73,'rgba(220,166,72,.70)');
     sheen.addColorStop(1,'rgba(88,151,144,0)');
     ctx.strokeStyle=sheen;
-    ctx.lineWidth=i%4===0?5:1.5+i%3;
+    ctx.lineWidth=i%4===0?9:2+i%3;
     ctx.beginPath();
     ctx.moveTo(21+(i%4)*12,y);
-    ctx.bezierCurveTo(61,y-28,87,y+26,125,y+8);
-    ctx.bezierCurveTo(172,y-17,176,y+31,235-(i%3)*14,y-1);
+    ctx.bezierCurveTo(61,y-28+i*6,87,y+26,125,y+8);
+    ctx.bezierCurveTo(172,y-17,176,y+31-i*6,235-(i%3)*14,y-1);
     ctx.stroke();
   }
   ctx.strokeStyle='rgba(111,143,167,.36)';
@@ -108,6 +109,8 @@ export function createScene(canvas, options = {}) {
   scene.fog = new THREE.Fog('#b8dfe4', 65, 145);
   const camera = new THREE.OrthographicCamera(-28, 28, 21, -21, .1, 230);
   const eyeCamera = new THREE.PerspectiveCamera(65, 1, .08, 230);
+  const titleCamera=new THREE.PerspectiveCamera(31,1,.08,165);
+  const sky=createSky(scene);
   const hemisphere = new THREE.HemisphereLight('#e6f8ff', '#285567', 2.15);
   scene.add(hemisphere);
   const sun = new THREE.DirectionalLight('#fff0d6', 3.1);
@@ -128,11 +131,21 @@ export function createScene(canvas, options = {}) {
   const material = (color, extra={}) => new THREE.MeshStandardMaterial({ color, roughness: .78, ...extra });
   const basic = (color, opacity=1) => new THREE.MeshBasicMaterial({color, transparent:opacity<1,opacity,depthWrite:opacity===1});
   const seaTexture=surfaceTexture(paintSea);
+  const snowTexture=surfaceTexture((ctx,size)=>{
+    ctx.fillStyle='#f5fafb';ctx.fillRect(0,0,size,size);
+    for(let i=0;i<2960;i++){
+      const x=(i*317.3)%size,y=(Math.sin(i*5.62)*3754+4096)%size;
+      ctx.fillStyle=i%2?'rgba(105,179,212,.19)':'rgba(255,255,255,.85)';
+      ctx.fillRect(x,y,1+(i%6)*.32,1);
+    }
+  });
+  snowTexture.wrapS=snowTexture.wrapT=THREE.RepeatWrapping;
+  snowTexture.repeat.set(5,5);
   seaTexture.wrapS=seaTexture.wrapT=THREE.RepeatWrapping;
   seaTexture.repeat.set(420/17,(WORLD.bounds.maxZ+240)/17);
   const slick=new THREE.MeshBasicMaterial({map:surfaceTexture(paintSlick),toneMapped:false});
   const m = {
-    ice:material('#c9e9eb',{roughness:.4}), side:material('#659eb8'), snow:material('#f1f5ea'),
+    ice:material('#bdebf4',{roughness:.32,opacity:.87,transparent:true}), side:material('#599bbc'), snow:material('#f1f7fa',{map:snowTexture}),
     orange:material('#ed8a40'), white:material('#f8fcf8'), eye:material('#050e13',{roughness:.15}),
     rock:material('#819aa2'), navy:material('#26485a'), fish:material('#ffffff',{vertexColors:true,metalness:.16,roughness:.36}),
     oil:material('#121c28',{metalness:.6,roughness:.22}),
@@ -190,6 +203,8 @@ export function createScene(canvas, options = {}) {
   function setLanguage(language=getLanguage()){for(const entry of labelCache.values())paintLabel(entry,language);}
   function flag(p,x,z,scale=1){box(m.navy,p,x,2*scale,z,.1,4*scale,.1);const f=box(m.orange,p,x+.65*scale,3.5*scale,z,1.3*scale,.68*scale,.05);return f;}
   const water=mesh(geo.plane,m.water,scene,0,WATER_LEVEL,WORLD.goal.z/2,420,WORLD.bounds.maxZ+240,1);water.rotation.x=-Math.PI/2;
+  const seaClock=oceanLight(m.water),flock=createFlock(scene);
+  const inlet=createInlet({scene,mesh,oval,disc,m,geo});
   for(const shape of WORLD.ice){
     const g=chunk(shape.z,shape.type==='rect'?shape.length/2:shape.rz);
     if(shape.type==='rect'){
@@ -278,11 +293,40 @@ export function createScene(canvas, options = {}) {
   disc(m.slick,shipRoot,-33,-.06,shipZ+8,6.5,15);
   for(let i=0;i<17;i++){const b=mesh(geo.cylinder,m.orange,shipRoot,-27.1,.1,shipZ-15+i*2,.22,1.75,.22);b.rotation.x=Math.PI/2;box(m.white,shipRoot,-27.1,.24,shipZ-15+i*2,.35,.13,.3);}
   const shipLabel=label('泄漏源 · 围油作业','#ffcf98',12);shipLabel.position.set(-31,10,shipZ);shipRoot.add(shipLabel);
+  const response=createResponse({ship,shipRoot,shipZ,worker,mesh,box,oval,m,geo});
+  const shipPivot=new THREE.Vector3();
 
   const penguins=createPenguinFactory();
   const penguin=(options={})=>penguins.createPenguin({quality:'low',...options});
   const penguinSpecies=['adelie','chinstrap','gentoo'];
   const player=penguin({scale:1.3,quality:settings.quality});scene.add(player.root);
+  // Mount copies of the actual articulated flippers in eye space. They share
+  // feather and stain materials with the avatar, including species changes.
+  const sleeves=new THREE.Group();
+  scene.add(eyeCamera);eyeCamera.add(sleeves);
+  const fins=[player.left,player.right].map(wing=>{
+    const fin=wing.clone();sleeves.add(fin);
+    fin.children.forEach(mesh=>{mesh.castShadow=false;mesh.receiveShadow=false;mesh.renderOrder=8;});
+    return fin;
+  });
+  function updateFins(active,swim,sliding,moving,oil,cold,motion){
+    sleeves.visible=active;
+    if(!active)return;
+    const distance=.26,height=distance*Math.tan(THREE.MathUtils.degToRad(eyeCamera.fov*.5));
+    sleeves.position.z=-distance;sleeves.scale.set(height*aspect,height,.032);
+    const beat=Math.sin(t*(swim?6.5:4.3))*motion;
+    const stroke=swim?.97-oil*.41:sliding?.71:.36;
+    const shiver=cold*Math.sin(t*32)*.19*motion;
+    for(const [i,fin] of fins.entries()){
+      const side=i?1:-1;
+      const wing=i?player.right:player.left;
+      for(let j=0;j<fin.children.length;j++)fin.children[j].geometry=wing.children[j].geometry;
+      const reach=moving?stroke*beat*(swim?1:side):beat*.15;
+      fin.position.set(side*(.91-reach*.05),-1.22+reach*.11-(swim||sliding?0:.107)+shiver,0);
+      fin.rotation.set(.12+reach*.17,side*1.6,Math.PI+side*(.71+reach*.23),'ZXY');
+      fin.scale.setScalar(.45+reach*.03);
+    }
+  }
   const shadow=disc(m.contact,scene,0,.32,0,1.25,.9);
   const previewChick=penguin({chick:true,scale:.56});scene.add(previewChick.root);
   const wildlife=[];
@@ -316,6 +360,28 @@ export function createScene(canvas, options = {}) {
     return neighbor.root;
   });
   const nestLabel=label('你终于回来了','#ffdda7',10);nestLabel.position.set(goal.x,6,goal.z+4);home.add(nestLabel);
+  const companion=penguin({scale:.85});
+  home.add(companion.root);
+  const iceGlow=new THREE.Color('#6887bf'),skyGlow=new THREE.Color('#92ffde');
+  const glow=new THREE.DirectionalLight('#74ffd7',0);
+  glow.position.set(goal.x-3,7,goal.z+4);
+  glow.target=nest;scene.add(glow);
+  function homeVisitors(state,light,motion){
+    const friend=state.signals?.find(s=>s.reported);
+    companion.root.visible=!!friend&&wonTime>6.54;
+    if(companion.root.visible){
+      const arrive=smooth(wonTime,6.54,8.92);
+      companion.setSpecies(friend.x<0?'chinstrap':'adelie');
+      companion.root.position.set(goal.x+.38+4*(1-arrive),.31+Math.abs(Math.sin(wonTime*9))*.12*(1-arrive)*motion,goal.z+2.88+3*(1-arrive));
+      companion.root.rotation.y=lerp(-2.43,-3.88,arrive);
+      companion.torso.rotation.z=Math.sin(wonTime*9)*.084*(1-arrive)*motion;
+      companion.left.rotation.z=-.29-arrive*(.46+motion*.28*Math.sin(wonTime*6));
+    }
+    glow.intensity=light*2.1;
+    hemisphere.color.set('#e6f8ff').lerp(iceGlow,light);
+    hemisphere.groundColor.set('#285567').lerp(skyGlow,.23*light);
+    sun.intensity=3.1-light*1.33;
+  }
   const feedFish=makeFish();
   feedFish.userData.ring.visible=false;
   feedFish.visible=false;
@@ -419,16 +485,65 @@ export function createScene(canvas, options = {}) {
     const g=chunk(s.z,10);g.position.set(s.x,.3,s.z);
     const p=penguin({scale:.9,species:s.x<0?'chinstrap':'adelie'});p.setOilOpacity(s.cause==='net'?0:.7);p.root.rotation.y=2.5;g.add(p.root);
     const rope=mesh(geo.ring,m.orange,g,0,.22,0,1.4,1.15,1);rope.rotation.x=-1.25;
+    const strands=new THREE.Group();g.add(strands);
+    const netCord=new THREE.LineBasicMaterial({color:'#ce883f'});
+    for(let i=0;i<12;i++){
+      const points=[];
+      for(let j=0;j<=12;j++){
+        const a=i*1.047+j*.112*(i<6?1:-1),radius=1.14-j*.033;
+        points.push([Math.sin(a)*radius,.04+j*.113,Math.cos(a)*radius]);
+      }
+      line(points,netCord,strands);
+    }
     const sign=label(WORLD.mode==='booth'?'受困企鹅 · 互动求助':'发现受困同伴 · F','#ffce9a',11);sign.position.set(0,5.1,0);g.add(sign);
     const done=label('已通知救援人员','#caf1d6',10);done.position.copy(sign.position);done.visible=false;g.add(done);
     const staff=worker(g,2.2,-.8,0,0);staff.root.visible=false;
     const cleaning=disc(m.cleanup,g,0,.025,0,1.5,1.3);cleaning.visible=false;
-    const halo=disc(m.warm,g,0,.015,0,3,2.2);g.userData={p,sign,done,staff,halo,cleaning,rope};return g;
+    const halo=disc(m.warm,g,0,.015,0,3,2.2);g.userData={p,sign,done,staff,halo,cleaning,rope,strands};return g;
   }
   // Reused effects do not allocate geometry during gameplay.
   const wake=new THREE.Group();scene.add(wake);
   const wakeRings=Array.from({length:3},()=>{const o=mesh(geo.ring,m.foam,wake);o.rotation.x=-Math.PI/2;return o;});
-  const trails=Array.from({length:48},()=>{const p=disc(m.tracks,scene,0,.305,0,.12,.4);p.visible=false;return p;});
+  const trace=new THREE.Shape();
+  trace.moveTo(0,-.24);
+  trace.quadraticCurveTo(.14,-.23,.21,.13);
+  trace.lineTo(.095,.096);trace.lineTo(0,.25);
+  trace.lineTo(-.095,.096);trace.lineTo(-.21,.13);
+  trace.quadraticCurveTo(-.14,-.23,0,-.24);
+  const imprint=new THREE.ShapeGeometry(trace);
+  const trails=Array.from({length:48},()=>{const p=mesh(imprint,m.tracks,scene);p.visible=false;return p;});
+  // Ballistic droplets and kicked-up powder share one instanced draw.
+  const spray=new THREE.InstancedMesh(geo.crystal,basic('#ecffff',.84),44);
+  spray.frustumCulled=false;scene.add(spray);
+  const particle=new THREE.Object3D();
+  let lastSwim=false,splashTime=-3,splashX=0,splashZ=0;
+  function sprayAt(x,z,swim,sliding,moving,reset,motion){
+    if(swim&&!lastSwim&&!reset){splashTime=t;splashX=x;splashZ=z;}
+    if(reset)splashTime=-3;
+    lastSwim=swim;
+    const age=t-splashTime;
+    spray.visible=!!motion&&(swim&&(age<.72||moving)||sliding);
+    if(!spray.visible)return;
+    let count=0;
+    for(let i=0;i<spray.instanceMatrix.count;i++){
+      const landing=swim&&age<.72;
+      const life=landing?age/.72:(t*2.36+i*.836)%1;
+      const jump=life*(1-life)*4;
+      const angle=i*2.39996;
+      const side=i%2?1:-1;
+      const across=landing?(1.23+i%4*.19)*Math.sin(angle)*life:side*(.41+life*(.58+.34*Math.cos(angle)));
+      const back=landing?(1.28+i%3*.24)*Math.cos(angle)*life:.6+(2+Math.sin(angle))*life;
+      const px=(landing?splashX:x)+across*Math.cos(smoothHeading)-back*Math.sin(smoothHeading);
+      const pz=(landing?splashZ:z)-across*Math.sin(smoothHeading)-back*Math.cos(smoothHeading);
+      if(swim&&!waterClearanceAt(px,pz,WORLD,.045))continue;
+      particle.position.set(px,(swim?WATER_LEVEL:.31)+jump*(landing?.65+i%5*.15:.17+i%4*.067),pz);
+      particle.scale.setScalar((1-life)*(.034+(i%5)*.012));
+      particle.scale.y*=landing?1.86:1;
+      particle.updateMatrix();
+      spray.setMatrixAt(count++,particle.matrix);
+    }
+    spray.count=count;spray.instanceMatrix.needsUpdate=true;
+  }
   let trailIndex=0,lastTrailX=-100,lastTrailZ=-100;
   const cleanup=new THREE.Group();scene.add(cleanup);
   for(let i=0;i<14;i++)mesh(geo.small,m.cleanup,cleanup,0,0,0,.08,.08,.08);
@@ -444,7 +559,7 @@ export function createScene(canvas, options = {}) {
   const target=new THREE.Vector3(),desired=new THREE.Vector3(),targetColor=new THREE.Color();
   const eyeTarget=new THREE.Vector3(),eyeDirection=new THREE.Vector3(),labelPosition=new THREE.Vector3();
   const homeOpeningPosition=new THREE.Vector3(),homeOpeningTarget=new THREE.Vector3();
-  let t=0,wonTime=0,previousZ=0,smoothHeading=0,firstFrame=true,lastPreview=false,lastSpecies='',halfHeight=21,aspect=1,lastViewHeight=0;
+  let t=0,wonTime=0,previousZ=0,smoothHeading=0,firstFrame=true,lastPreview=false,lastSpecies='',halfHeight=21,short=0,aspect=1,lastViewHeight=0;
   let lastFirstPerson=false,lastWon=false,eyeHeight=3.05,approachHeading=0,homeOpeningHeight=0;
   const skyColors=['#b8dfe4','#b2dbe2','#9fbbc5','#c1d9d8','#b5cbd7'];
   const waterColors=['#328b9e','#2d8293','#2b687e','#397d8a','#507588'];
@@ -464,6 +579,9 @@ export function createScene(canvas, options = {}) {
     const portraitFov=THREE.MathUtils.radToDeg(2*Math.atan(Math.tan(Math.PI/6)/aspect));
     eyeCamera.fov=THREE.MathUtils.clamp(portraitFov,65,94);
     eyeCamera.updateProjectionMatrix();
+    short=aspect<.95?THREE.MathUtils.clamp((746-h)/165,0,1):0;
+    titleCamera.aspect=aspect;
+    titleCamera.updateProjectionMatrix();
   }
   setOptions(settings);
   function positionEye(state,x,z,sliding,moving,dt){
@@ -564,7 +682,7 @@ export function createScene(canvas, options = {}) {
     camera.left=-height*aspect;camera.right=height*aspect;camera.top=height;camera.bottom=-height;
     camera.updateProjectionMatrix();lastViewHeight=height;
   }
-  function positionHomeCamera(x,z){
+  function positionHomeCamera(x,z,light){
     const opening=smooth(wonTime,0,HOME_APPROACH);
     const reunion=smooth(wonTime,HOME_CELEBRATION_START-.25,HOME_CELEBRATION_START+1.24);
     if(!lastWon||firstFrame){
@@ -576,12 +694,14 @@ export function createScene(canvas, options = {}) {
       homeOpeningHeight=haveOverhead?lastViewHeight:Math.max(6.4,4.3/aspect);
     }
     target.set(goal.x+lerp(.19,-.05,reunion),lerp(1.69,1.83,reunion),goal.z+lerp(-.43,-.45,reunion));
+    target.y+=light*(.53+Math.max(0,1/aspect-1)*1.12);
     target.lerpVectors(homeOpeningTarget,target,opening);
     desired.set(goal.x+lerp(5.5,8,reunion),lerp(4.2,3.6,reunion),goal.z+lerp(-12,-9,reunion));
+    desired.y+=light*.3;
     camera.position.lerpVectors(homeOpeningPosition,desired,opening);
     camera.lookAt(target);
-    const sceneHeight=lerp(Math.max(3.95,3.86/aspect),Math.max(3.58,3.88/aspect),reunion);
-    applyViewHeight(lerp(homeOpeningHeight,sceneHeight,opening));
+    const sceneHeight=lerp(Math.max(3.95,3.86/aspect),Math.max(3.58,(4.28-.4*smooth(aspect,.55,1.3))/aspect),reunion);
+    applyViewHeight(lerp(homeOpeningHeight,sceneHeight,opening)+.35*light);
   }
   function render(state,delta=.016){
     const dt=Math.max(0,Math.min(.05,Number.isFinite(delta)?delta:0));
@@ -590,13 +710,14 @@ export function createScene(canvas, options = {}) {
     if(animating)t+=dt;
     wonTime=won?(Number.isFinite(state.homeFeedingTime)?state.homeFeedingTime:wonTime+(animating?dt:0)):0;
     const feeding=won?homeFeedingProgress(state.food,wonTime):null;
+    const aurora=won&&state.auroraEnding?smooth(wonTime,6.48,9.27):0;
     const celebrating=feeding?.celebrating??false;
     const motion=settings.reducedMotion||state.reducedHomecoming?0:1,x=state.x||0,z=state.z||0,viewZ=preview?4:z;
     const reset=preview!==lastPreview||Math.abs(z-previousZ)>50;
     if(reset){firstFrame=true;for(const p of trails)p.visible=false;lastTrailX=-100;}
     const species=state.species||'gentoo';if(species!==lastSpecies){player.setSpecies(species);lastSpecies=species;}
     const swim=state.terrain==='water'&&!state.treatment&&!preview&&!won,moving=state.moving&&!state.treatment&&!won&&!preview,sliding=!swim&&state.slide&&moving;
-    let heading=preview?2.08:Number.isFinite(state.heading)?state.heading:0;
+    let heading=preview?2.63+Math.sin(t*.72)*.13*motion:Number.isFinite(state.heading)?state.heading:0;
     if(won){
       if(!lastWon)approachHeading=Math.hypot(x-adultSpot.x,z-adultSpot.z)>.2?headingTo({x,z},adultSpot):heading;
       heading=homeAdultHeading(feeding);
@@ -605,8 +726,8 @@ export function createScene(canvas, options = {}) {
     const angle=Math.atan2(Math.sin(heading-smoothHeading),Math.cos(heading-smoothHeading));smoothHeading+=angle*Math.min(1,dt*12);
     if(firstFrame||won)smoothHeading=heading;
     player.root.visible=!firstPerson;
-    player.root.scale.setScalar(preview?2.25:1.25);
-    player.root.position.set(preview?0:x,swim?.1+Math.sin(t*3)*.05*motion:.31,preview?4:z);
+    player.root.scale.setScalar(preview?1.18:1.25);
+    player.root.position.set(preview?0:x,preview?.37:swim?.1+Math.sin(t*3)*.05*motion:.31,preview?PREVIEW_Z:z);
     if(state.treatment){const camp=state.rescues[state.treatment.campIndex];if(camp)player.root.position.set(camp.x-campSide(camp)*2.2,.61,camp.z+.2);}
     if(won){
       player.root.position.lerp(adultSpot,smooth(wonTime,0,HOME_APPROACH));
@@ -624,18 +745,38 @@ export function createScene(canvas, options = {}) {
     const stepTime=won?wonTime*13:t*10;
     const gait=won?1-smooth(wonTime,HOME_APPROACH-.28,HOME_APPROACH):Number(moving&&!swim&&!sliding);
     player.torso.position.y=swim||sliding?.2:(gait*Math.abs(Math.sin(stepTime))*.07+(!won?Math.sin(t*2)*.018:0))*motion;
-    const swing=swim?.7+Math.sin(t*9)*.45*motion:Math.sin(stepTime)*.2*gait*motion;
+    const oil=smooth(state.oil||0,5,92);
+    player.blink(Math.max(0,Math.sin((won?wonTime:t)*1.77))**340*motion);
+    updateFins(firstPerson&&!state.treatment,swim,sliding,moving,oil,cold,motion);
+    const swing=swim?.7+Math.sin(t*(9-oil*2.8))*(.45-oil*.22)*motion:Math.sin(stepTime)*.2*gait*motion;
     player.left.rotation.z=-.3-swing-familyTurn*.24;
     player.right.rotation.z=.3+swing+familyTurn*.24;
     player.feet.forEach((f,i)=>f.rotation.x=Math.sin(stepTime+i*Math.PI)*.4*gait*motion);
-    player.setOilOpacity(preview?0:Math.min(.93,(state.oil||0)/85));
-    shadow.position.set(player.root.position.x,.315,player.root.position.z);shadow.visible=!swim&&!firstPerson;shadow.scale.set(preview?2.4:1.3,preview?1.6:sliding?1.6:.85,1);
-    previewChick.root.visible=preview;previewChick.root.position.set(-3.5,.31,5);previewChick.root.rotation.y=2.4;previewChick.torso.rotation.z=Math.sin(t*2)*.05*motion;
+    player.setOilOpacity(preview?0:Math.min(.995,Math.pow((state.oil||0)/85,.7)));
+    shadow.position.set(player.root.position.x,preview?.371:.315,player.root.position.z);shadow.visible=!swim&&!firstPerson;shadow.scale.set(preview?1.18:1.3,preview?.83:sliding?1.6:.85,1);
+    previewChick.root.visible=preview;previewChick.root.position.set(-2.19,.37,PREVIEW_Z-.48);previewChick.root.rotation.y=1.98;previewChick.torso.rotation.z=Math.sin(t*2)*.05*motion;
+    if(preview){
+      const wave=.5+.5*Math.sin(t*2.6);
+      previewChick.root.scale.setScalar(.69);
+      previewChick.left.rotation.z=-.26-wave*.55*motion;
+      previewChick.right.rotation.z=.26+wave*.55*motion;
+      previewChick.setBillOpen(.48*wave*motion);
+      player.left.rotation.z-=motion*Math.max(0,Math.sin(t*.93))**3*(.91+.14*Math.sin(t*7));
+    }
     for(const p of wildlife){p.torso.rotation.z=Math.sin(t*1.7+p.root.position.z)*.045*motion;p.left.rotation.z=-.25+Math.sin(t*2)*.12*motion;}
     wake.position.set(x,-.02,z);wake.visible=swim&&moving;
     for(let i=0;i<wakeRings.length;i++){const o=wakeRings[i],a=(t*.8+i/3)%1;o.scale.set(.6+a*2,.45+a*1.5,.1);o.position.y=i*.003;}
-    if(moving&&!swim&&Math.hypot(x-lastTrailX,z-lastTrailZ)>.68){
-      for(const side of [-1,1]){const p=trails[trailIndex++%trails.length];p.position.set(x+Math.cos(smoothHeading)*side*.3,.305,z-Math.sin(smoothHeading)*side*.3);p.rotation.set(-Math.PI/2,0,-smoothHeading);p.scale.set(sliding?.1:.16,sliding?.6:.23,1);p.visible=true;}lastTrailX=x;lastTrailZ=z;
+    sprayAt(x,z,swim,sliding,moving,reset||firstFrame||preview||won,motion);
+    if(moving&&!swim&&Math.hypot(x-lastTrailX,z-lastTrailZ)>(sliding?.68:.54)){
+      const side=trailIndex%2?1:-1;
+      const p=trails[trailIndex++%trails.length];
+      const offset=sliding?0:side*.34;
+      p.position.set(x+Math.cos(smoothHeading)*offset,.305,z-Math.sin(smoothHeading)*offset);
+      p.geometry=sliding?geo.circle:imprint;
+      p.rotation.set(-Math.PI/2,0,Math.PI-smoothHeading);
+      p.scale.set(sliding?.53:1,sliding?.59:1,1);
+      p.visible=true;
+      lastTrailX=x;lastTrailZ=z;
     }
     for(const p of trails)if(Math.abs(p.position.z-viewZ)>48)p.visible=false;
     cleanup.visible=!!state.treatment;cleanup.position.copy(player.root.position);
@@ -665,16 +806,41 @@ export function createScene(canvas, options = {}) {
       if(!signalMeshes[i])signalMeshes[i]=makeSignal(s);const d=signalMeshes[i].userData;
       const progress=s.reported?(s.careProgress??1):0,working=s.reported&&progress<1;
       d.sign.visible=!s.reported;d.done.visible=!!s.reported;d.staff.root.visible=!!s.reported;d.halo.visible=!s.reported;
-      d.p.setOilOpacity(s.cause==='net'?0:.7*(1-progress));d.rope.visible=s.cause==='net'&&progress<1;
-      d.p.torso.rotation.z=Math.sin(t*35+i)*.045*(1-progress)*motion;
+      const arriving=progress<.31,care=smooth(progress,.31,.95),wave=smooth(progress,.86,1);
+      d.p.setOilOpacity(s.cause==='net'?0:.92*(1-care));d.strands.visible=d.rope.visible=s.cause==='net'&&progress<.95;
+      d.strands.scale.y=1-care*.94;
+      d.p.torso.rotation.z=Math.sin(t*35+i)*.062*(1-care)*motion;
+      d.p.torso.rotation.x=.32*(1-care);
+      d.p.right.rotation.z=.3+wave*(.82+.23*Math.sin(t*5)*motion);
       if(s.reported){
-        d.staff.root.position.x=working?1.5:2.2;
-        d.staff.root.rotation.y=Math.atan2(-d.staff.root.position.x,.8);
-        d.staff.pose({kind:working?'kneel':'idle',time:t,motion,phase:i*1.9});
+        const approach=motion?1-smooth(progress,0,.31):0;
+        const side=s.x>0?-1:1;
+        d.staff.root.position.set(side*(1.06+approach*3.15+wave*.75),0,-.41+approach*1.97);
+        d.staff.root.rotation.y=Math.atan2(-d.staff.root.position.x,-d.staff.root.position.z);
+        d.staff.pose({kind:arriving?'walk':working?'kneel':'signal',time:t,motion,phase:i*1.9});
       }
-      d.cleaning.visible=working;d.cleaning.scale.setScalar(1+Math.sin(t*5)*.12*motion);
+      d.cleaning.visible=working&&!arriving;d.cleaning.scale.setScalar(1+Math.sin(t*5)*.12*motion);
     });
-    for(const {g,z:cz,span}of roots)g.visible=Math.abs(cz-viewZ)<span+(settings.quality==='low'?68:90);
+    for(const {g,z:cz,span}of roots)g.visible=!preview&&Math.abs(cz-viewZ)<span+(settings.quality==='low'?68:90);
+    // At the nest the camera drops close to the ground. Limit its depth to
+    // the headland, keeping remote ice cliffs out of the family portrait.
+    const far=won?lerp(230,28,smooth(wonTime,.66,1.52)):230;
+    if(camera.far!==far){camera.far=far;camera.updateProjectionMatrix();}
+    inlet(preview,PREVIEW_Z,t,motion);
+    flock(preview||(firstPerson&&state.stage!==4),t*motion,preview,preview?PREVIEW_Z:viewZ);
+    shipLabel.visible=!preview;
+    if(preview){
+      shipRoot.visible=true;
+      shipRoot.rotation.y=1.26;
+      shipRoot.scale.setScalar(.43);
+      shipPivot.set(-33,0,shipZ).multiplyScalar(.43).applyQuaternion(shipRoot.quaternion);
+      shipRoot.position.set(-2,0,PREVIEW_Z+16).sub(shipPivot);
+    }else if(lastPreview){
+      shipRoot.position.set(0,0,0);
+      shipRoot.rotation.y=0;
+      shipRoot.scale.setScalar(1);
+    }
+    if(shipRoot.visible)response(t,motion,preview);
     animateHazards(state,viewZ,t,motion,firstPerson);
     const late=state.stage===4&&!preview,wind=state.wind||0;snow.visible=late&&!won&&!settings.reducedMotion;snow.position.set(x,0,z);
     if(snow.visible){snow.material.opacity=.24+wind*.5;for(let i=0;i<snowCount;i++){snowArray[i*3]+=dt*(3+wind*16);if(snowArray[i*3]>32)snowArray[i*3]=-32;snowArray[i*3+1]-=dt*(1.4+wind*2);if(snowArray[i*3+1]<0)snowArray[i*3+1]=20;}snowGeo.attributes.position.needsUpdate=true;}
@@ -690,13 +856,19 @@ export function createScene(canvas, options = {}) {
     currentArrows.forEach((g,i)=>{g.visible=(stage===2||stage===3)&&!preview;g.position.set(-10+i*10,.045,z+8+i*2);g.rotation.y=Math.atan2(state.current?.x||0,state.current?.z||.001);});
     nestLabel.visible=!won;
     for(const neighbor of homeNeighbors)neighbor.visible=!won;
+    homeVisitors(state,aurora,motion);
     animateHomeFeeding(feeding,motion);
-    const narrow=canvas.clientWidth<560,cameraOffset=preview?PREVIEW_CAMERA_OFFSET:CAMERA_OFFSET;
-    if(won)positionHomeCamera(x,z);
+    const narrow=aspect<.95,cameraOffset=CAMERA_OFFSET;
+    if(preview){
+      const center=narrow?-.87:aspect*1.21;
+      const portraitDistance=THREE.MathUtils.clamp(9.1/aspect,15,23)+7.8*short;
+      titleCamera.position.set(center,narrow?6.6:5.54,PREVIEW_Z-(narrow?portraitDistance:11));
+      titleCamera.lookAt(center,narrow?1.91-(.14+.025*short)*portraitDistance:2.46,PREVIEW_Z);
+    }else if(won)positionHomeCamera(x,z,aurora);
     else{
-      target.set(preview?(narrow?12:10):x,0,preview?(narrow?-3:9):z+9);
+      target.set(x,0,z+9);
       desired.copy(target).add(cameraOffset);
-      const height=preview&&!narrow&&aspect>=.95?halfHeight*.81:halfHeight;
+      const height=halfHeight;
       const cut=firstFrame||lastWon||settings.reducedMotion;
       applyViewHeight(cut||!lastViewHeight?height:lerp(lastViewHeight,height,Math.min(1,dt*3)));
       if(cut)camera.position.copy(desired);else camera.position.lerp(desired,Math.min(1,dt*5));
@@ -707,7 +879,9 @@ export function createScene(canvas, options = {}) {
     sun.position.set(player.root.position.x-25,55,player.root.position.z-35);sun.target.position.copy(player.root.position);
     sun.color.copy(daylight).lerp(homeLight,won?.65*smooth(wonTime,0,HOME_CELEBRATION_START):0);
     firstFrame=false;previousZ=z;lastPreview=preview;lastFirstPerson=firstPerson;lastWon=won;
-    renderer.render(scene,firstPerson?eyeCamera:camera);
+    sky(firstPerson||preview||won,(won?wonTime:t)*motion,aurora,scene.background,aspect,preview?-.12:state.viewPitch||0);
+    seaClock.value=(won?wonTime:t)*motion;
+    renderer.render(scene,preview?titleCamera:firstPerson?eyeCamera:camera);
   }
   function dispose(){
     const disposed=new Set();
@@ -719,6 +893,7 @@ export function createScene(canvas, options = {}) {
     });
     for(const g of Object.values(geo))release(g);
     for(const mat of Object.values(m))releaseMaterial(mat);
+    release(imprint);spray.dispose();
     penguins.dispose(disposed);sun.shadow.map?.dispose();renderer.dispose();
   }
   const getStats=()=>({draws:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures,quality:settings.quality,visibleChunks:roots.filter(c=>c.g.visible).length,totalChunks:roots.length});
