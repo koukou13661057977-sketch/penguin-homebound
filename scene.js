@@ -864,7 +864,18 @@ export function createScene(canvas, options = {}) {
       const portraitDistance=THREE.MathUtils.clamp(9.1/aspect,15,23)+7.8*short;
       titleCamera.position.set(center,narrow?6.6:5.54,PREVIEW_Z-(narrow?portraitDistance:11));
       titleCamera.lookAt(center,narrow?1.91-(.14+.025*short)*portraitDistance:2.46,PREVIEW_Z);
-    }else if(won)positionHomeCamera(x,z,aurora);
+    }else if(won){
+      positionHomeCamera(x,z,aurora);
+      if(state.showPodium){
+        // Orthographic offsets reserve a score column, or a row on tall phones.
+        // positionHomeCamera resets the pose before every render.
+        const wide=aspect>1;
+        const height=wide?Math.max(4.12,6.85/aspect):Math.max(5.9,4.42/aspect);
+        applyViewHeight(height);
+        if(wide)camera.translateX(-height*aspect*.42);
+        else camera.translateY(height*.285);
+      }
+    }
     else{
       target.set(x,0,z+9);
       desired.copy(target).add(cameraOffset);

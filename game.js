@@ -1,4 +1,4 @@
-import {createScene,HOME_FEEDING_MS,HOME_CELEBRATION_START,homeFeedingProgress} from './scene.js?v=2.0.0';
+import {createScene,HOME_FEEDING_MS,HOME_CELEBRATION_START,homeFeedingProgress} from './scene.js?v=2.0.1';
 import {createRun,step,eat,rescue,interact,scoreRun,serializeRun,restoreRun,DIFFICULTIES,SPECIES_RULESET} from './rules.js?v=2.0.0';
 import {WORLD,getWorld,laneAt,terrainAt} from './world.js';
 import {insideHazard} from './hazards.js';
@@ -605,7 +605,7 @@ function attract(now){
  }else{
   v.z=v.goal.z;v.x=v.goal.x;v.stage=4;v.won=true;v.status='won';v.food=6;
   v.homeFeedingTime=shot===1?t-9:HOME_FEEDING_MS/1000;
-  v.reducedHomecoming=!!still;
+  v.reducedHomecoming=!!still;v.showPodium=shot===2;
  }
  return v;
 }
@@ -681,5 +681,7 @@ function loop(now){
  if(celebrationStarted)audio.cue('celebrate');
  if(resultPending&&resultElapsed>=resultDuration-1e-8)showResult(now);
 }
-try{markActivity();syncBoothLayout();scene=createScene($('world'),{...settings,world:activeWorld()});applySettings();refreshMenu();addEventListener('resize',()=>scene.resize());requestAnimationFrame(loop);}catch(err){console.error(err);$('error').classList.remove('hidden');$('start').disabled=true;$('continue').disabled=true;}
+try{markActivity();syncBoothLayout();scene=createScene($('world'),{...settings,world:activeWorld()});applySettings();refreshMenu();
+ document.querySelectorAll('#intro[inert],.top-actions[inert]').forEach(el=>el.removeAttribute('inert'));
+ addEventListener('resize',()=>scene.resize());requestAnimationFrame(loop);}catch(err){console.error(err);$('error').classList.remove('hidden');$('start').disabled=true;$('continue').disabled=true;}
 

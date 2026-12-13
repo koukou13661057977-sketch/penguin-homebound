@@ -644,3 +644,24 @@ body .intro .difficulty-options button{border-radius:9px}
  body #intro.intro #species-select button::before{grid-row:1/span 2}
  body #intro.intro .species-trait{padding:1px 2px;line-height:1.15}
 }
+
+/* Keep the cast visible beside the scores, even with three completed runs. */
+#intro[inert],.top-actions[inert]{visibility:hidden}
+body:has(#intro[inert]):has(#error.hidden)::after{
+ content:"";position:fixed;inset:0;margin:auto;width:36px;height:36px;
+ border:4px solid #2c697731;border-top-color:#237188;border-radius:50%;
+ animation:opening-spin 1s linear infinite
+}
+@keyframes opening-spin{to{transform:rotate(1turn)}}
+@media(prefers-reduced-motion:reduce){body:has(#intro[inert])::after{animation:none}}
+#showreel #reel-podium:not([hidden]){
+ position:absolute;left:6%;top:49%;transform:translateY(-50%);
+ width:38%;min-width:0;padding:clamp(12px,2vw,28px);font-size:clamp(13px,1.8vw,22px)
+}
+@media(max-aspect-ratio:1/1){
+ #showreel #reel-podium:not([hidden]){
+   top:19%;left:50%;transform:translateX(-50%);width:min(86%,400px);
+   padding:clamp(9px,1.8dvh,18px);font-size:clamp(13px,1.8dvh,19px)
+ }
+ #reel-list{line-height:1.65;margin-top:4px}
+}
