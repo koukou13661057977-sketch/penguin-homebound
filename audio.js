@@ -10,7 +10,7 @@ const SCORE=[
   {bass:[50,45],backing:[60,66],melody:[69,71,72,69,66,0,69,66]}, // D7
   {bass:[43,50],backing:[59,62],melody:[67,0,0,62,67,0,0,0]},    // G
 ];
-const DUCK_SECONDS={fish:.28,oil:.6,snag:.48,gust:.6,rescue:.95,signal:.85};
+const DUCK_SECONDS={fish:.28,oil:.6,snag:.48,gust:.6,rescue:.95,signal:.85,adelie:.72,chinstrap:.8};
 const pitch=note=>440*2**((note-69)/12);
 
 export function createAudio(){
@@ -103,6 +103,36 @@ export function createAudio(){
       duckUntil=Math.max(duckUntil,now+DUCK_SECONDS[name]);
       setMusicGain(musicLevel*.4,.022);
     }
+    // The two short calls repeat at the snow ridge in the same order as on the coast.
+    if(name==='adelie'||name==='chinstrap'){
+      const high=name==='adelie';
+      for(const [dt,start,end] of high?[[0,595,985],[.16,814,672]]:[[0,380,510],[.12,465,734],[.28,570,400]]){
+        voice(start,now+dt,.143,.054,'triangle',end);
+        voice(2*start,now+dt,.122,.013,'sine',2*end);
+      }
+      return;
+    }
+    if(/^meal(10|[1-9])$/.test(name)){
+      const i=Number(name.slice(4))-1;
+      const key=[67,72,76,79,74,71,72,76,81,79][i];
+      voice(pitch(key),now,i===9?.67:.36,.093,'triangle');
+      voice(pitch(key+12),now+.014,.19,.028);
+      if(i%2===0)voice(pitch([48,52,43,45,41][i/2]),now,.52,.055);
+      return;
+    }
+    const phrase={
+      duet:[48,67,72,76,79,76], rush:[45,69,72,76,81,84], rise:[41,65,69,72,77,81],
+      heart:[43,67,71,74,79,86], glide:[45,84,81,76,72], powder:[79,83,86],family:[48,67,72,76,79,84],
+    }[name];
+    if(phrase){
+      const spacing=name==='powder'?.085:.136;
+      phrase.forEach((key,i)=>{
+        voice(pitch(key),now+i*spacing,i===0?.89:.47,i===0?.072:.075,i%2?'triangle':'sine');
+        if(i>0)voice(pitch(key+12),now+i*spacing+.008,.24,.016);
+      });
+      if(name==='heart'||name==='family')for(const key of name==='family'?[60,64,67]:[55,59,62])voice(pitch(key),now,.99,.032,'triangle');
+      return;
+    }
     const notes={
       fish:[[660,0,.16,.09],[990,.09,.24,.05]],
       eat:[[280,0,.11,.06],[420,.09,.18,.05]],
@@ -142,7 +172,8 @@ export function createAudio(){
       envelope(sea.gain.gain,state.preview ? .022 : inWater ? .065 : stage===4 ? .012 : .03,.6);
       envelope(wind.gain.gain,.012+storm*.095+(stage===4 ? .018 : 0),.5);
       envelope(wind.filter.frequency,260+storm*650,.6);
-      envelope(slide.gain.gain,state.slide&&state.moving ? .055 : 0,.1);
+      const spray=state.familyEnding&&state.homeFeedingTime>11.45&&state.homeFeedingTime<12.85;
+      envelope(slide.gain.gain,spray?.14:state.slide&&state.moving?.055:0,.1);
       stepClock+=dt;
       if(state.moving&&!state.slide&&!inWater&&stepClock>.3){stepClock=0;voice(100+Math.random()*20,context.currentTime,.07,.012,'sine',60);}
       updateMusic(state,stage);

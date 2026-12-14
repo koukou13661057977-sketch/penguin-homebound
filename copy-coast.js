@@ -1,4 +1,6 @@
 export const COAST_COPY = [
+ ['一个都没落下','一个都没落下','Everyone made it home','一個都沒落下'],
+ ['两位老朋友也赶上了晚餐。','两位老朋友也赶上了晚餐。','Two old friends made it just in time for supper.','兩位老朋友也趕上了晚餐。'],
  ['清洁冰湾','清洁冰湾','Ice Bay', '清潔冰灣'],
  ['漂流觅食湾','漂流觅食湾','Drift Bay', '漂流覓食灣'],
  ['漏油海峡','漏油海峡','Oil Channel', '漏油海峽'],

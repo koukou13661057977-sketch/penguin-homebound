@@ -257,3 +257,12 @@ export function restoreRun(raw){
 }
 
 
+
+
+// Challenge time is the unrounded clock at the instant of reaching the nest.
+// A personal visit to a cleaning station is independent of helping a friend.
+export function earnedReunion(run,duration){
+ return run.mode==='booth'&&run.status==='won'&&Number.isFinite(duration)
+  &&duration-run.time>40+1e-8&&run.food===10&&run.signals.length>0
+  &&run.signals.every(friend=>friend.reported&&friend.careProgress>=1);
+}

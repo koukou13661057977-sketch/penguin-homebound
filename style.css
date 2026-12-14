@@ -665,3 +665,57 @@ body:has(#intro[inert]):has(#error.hidden)::after{
  }
  #reel-list{line-height:1.65;margin-top:4px}
 }
+
+#result-dialog.sunrise{background:radial-gradient(ellipse at 12% 0,#ffe1aa,transparent 52%),linear-gradient(132deg,#fffaf2,#f1f8fc);border:2px solid #fff1c2;box-shadow:0 0 65px #f9b89791}
+#result-dialog.sunrise #result-eyebrow{color:#af510e;letter-spacing:.4em}
+#result-dialog.sunrise #result-title{color:#753420}
+#homecoming-controls.sunrise #aurora-title{position:fixed;left:50%;top:max(5%,env(safe-area-inset-top));transform:translateX(-50%);bottom:auto;max-width:95%;width:max-content;white-space:normal;text-align:center;line-height:1.15;background:linear-gradient(130deg,#592d3edb,#884328dc);color:#fff2bf;border:1px solid #ffe8c3aa;font-size:clamp(14px,min(5vw,5vh),32px);padding:.48em 1em;border-radius:2em;box-shadow:0 6px 32px #66173933;text-shadow:0 1px 4px #420920}
+#homecoming-controls.sunrise #homecoming-results{position:absolute;right:max(12px,env(safe-area-inset-right));bottom:0}
+#homecoming-controls.sunrise .home-feeding{margin-right:auto}
+
+@media(min-width:561px) and (min-height:501px) and (max-height:740px){
+ #hud .status-card{width:165px;right:16px;top:84px;padding:10px 12px}
+ #hud .stat{margin:0 0 7px}
+ #hud .stat>span{margin-bottom:3px}
+ #hud .food-stat{padding-top:4px}
+ #hud .food-stat>small,#hud .insulation-note,#hud .map-legend{display:none}
+ #hud .route-card{width:154px;padding:9px;right:16px;bottom:82px}
+ #hud #route-map{height:82px;width:auto;margin:6px auto}
+ #hud .route-track{margin:6px 0}
+ body.booth #hud .status-card{top:184px;width:141px}
+ body.booth #hud .route-card{bottom:92px}
+ body.booth #hud .stat>span{font-size:11px}
+ body.booth #hud .stat b{font-size:17px}
+}
+@media(min-width:561px) and (max-width:1320px) and (min-height:501px){
+ body:not(.booth) #hud #toast{left:3vw;top:35%;bottom:auto;max-width:min(28vw,280px);transform:none;font-size:12px}
+ #hud:has(#tutorial:not(.hidden)) #toast{display:none}
+}
+@media(min-width:561px) and (max-height:605px){
+ body.booth #hud .route-card{display:none}
+}
+/* The five-second care shot takes over the movement area. Keep the clock
+   and pause control accessible, and leave the penguin's feathers in view. */
+#hud:has(#treatment:not(.hidden)) :is(.controls-dock,.touch-pad,.chapter,.route-card,.autosave,#toast,#context-panel,#view-hint){
+ display:none!important;
+}
+#hud #treatment{
+ bottom:max(env(safe-area-inset-bottom),2.5vh);
+ width:min(278px,84vw);
+ padding:10px 18px;
+ border-radius:17px;
+ background:#f5fcfaed;
+}
+#hud #treatment-progress{margin-top:7px;height:5px}
+@media(max-width:790px),(max-height:540px){
+ #hud:has(#treatment:not(.hidden)) .status-card{display:none!important}
+ #hud #treatment{display:flex;align-items:center;gap:13px;padding:9px 14px}
+ #hud #treatment h3{font-size:14px;white-space:nowrap}
+ #hud #treatment-progress{margin:0;min-width:0;flex:1}
+}
+
+#result-dialog #result-title:focus{outline:none}
+body:has(#homecoming-controls.sunrise:not(.hidden)) :is(.brand,.top-actions){visibility:hidden}
+@media (max-aspect-ratio:3/4) {
+ #homecoming-controls.sunrise #aurora-title{top:max(11%,env(safe-area-inset-top))}
+}

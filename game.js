@@ -1,11 +1,11 @@
-import {createScene,HOME_FEEDING_MS,HOME_CELEBRATION_START,homeFeedingProgress} from './scene.js?v=2.0.1';
-import {createRun,step,eat,rescue,interact,scoreRun,serializeRun,restoreRun,DIFFICULTIES,SPECIES_RULESET} from './rules.js?v=2.0.0';
+import {createScene,HOME_FEEDING_MS,HOME_CELEBRATION_START,homeFeedingProgress} from './scene.js?v=3.1.0';
+import {createRun,earnedReunion,step,eat,rescue,interact,scoreRun,serializeRun,restoreRun,DIFFICULTIES,SPECIES_RULESET} from './rules.js?v=3.1.0';
 import {WORLD,getWorld,laneAt,terrainAt} from './world.js';
 import {insideHazard} from './hazards.js';
-import {createProfile,ACHIEVEMENTS} from './profile.js?v=2.0.0';
-import {createAudio} from './audio.js?v=2.0.0';
-import {tr,getLanguage,setLanguage,initLanguage,applyLanguage,GAME_LANGUAGES} from './i18n.js?v=2.0.0';
-import {createBooth} from './booth.js?v=2.0.0';
+import {createProfile,ACHIEVEMENTS} from './profile.js?v=3.1.0';
+import {createAudio} from './audio.js?v=3.1.0';
+import {tr,getLanguage,setLanguage,initLanguage,applyLanguage,GAME_LANGUAGES} from './i18n.js?v=3.1.0';
+import {createBooth} from './booth.js?v=3.1.0';
 import {
  screenToWorld,worldToScreenAxes,viewToWorld,worldToViewAxes,
  FIRST_PERSON_PITCH,wrapViewYaw,clampViewPitch,
@@ -280,8 +280,11 @@ function finish(){
  syncViewControls();
  $('context-panel').classList.remove('visible');$('toast').classList.remove('visible');$('treatment').classList.add('hidden');
  const won=state.status==='won',result={...scoreRun(state),runId:state.runId,date:new Date().toLocaleDateString(DATE_LOCALES[getLanguage()])};state.won=won;
- // Evaluate final, unrounded oil, not the peak shown in the trip summary.
- state.auroraEnding=won&&state.food>=8&&state.signalsReported>=1&&state.oil<20;
+ // Check the actual clock and both care animations before testing for the aurora.
+ state.familyEnding=boothMode&&boothPhase==='challenge'&&earnedReunion(state,boothEntry?.duration);
+ $('result-dialog').classList.toggle('sunrise',state.familyEnding);
+ $('homecoming-controls').classList.toggle('sunrise',state.familyEnding);
+ state.auroraEnding=!state.familyEnding&&won&&state.food>=8&&state.signalsReported>=1&&state.oil<20;
  $('result-dialog').classList.toggle('aurora',state.auroraEnding);
  let recorded;if(boothMode){recorded=booth.recordRun({...result,...boothEntry});boothPhase='result';}else{profile.clearCheckpoint();recorded=profile.recordRun(result);}
  resultView={result,recorded};renderResult(result,recorded);
@@ -295,11 +298,13 @@ function finish(){
 }
 function updateFeedingCount(){
  const {total,served,celebrating}=homeFeedingProgress(state.food,homecomingVisualTime());
- $('aurora-title').classList.toggle('hidden',!state.auroraEnding||homecomingVisualTime()<8.5);
+ text('aurora-title',state.familyEnding?'一个都没落下':'极光下的团聚');
+ $('aurora-title').classList.toggle('hidden',state.familyEnding?homecomingVisualTime()<12.85:!state.auroraEnding||homecomingVisualTime()<8.5);
  text('home-feeding',`喂鱼 ${served} / ${total}`);
  $('home-feeding').classList.toggle('hidden',celebrating&&!reducedHomecoming);
 }
-function endingLength(){return state.auroraEnding?12:HOME_FEEDING_MS/1000;}
+const reunionCues=[[6.29,'adelie'],[6.93,'chinstrap'],[7.7,'duet'],[8.7,'rush'],[9.65,'rise'],[10.52,'heart'],[11.55,'glide'],[12.38,'powder'],[12.85,'family']];
+function endingLength(){return state.familyEnding?14:state.auroraEnding?12:HOME_FEEDING_MS/1000;}
 function homecomingVisualTime(){return reducedHomecoming||resultElapsed===null?endingLength():resultElapsed;}
 function showResult(now){
  if(mode!=='result'||resultElapsed===null||$('booth-staff-dialog').open)return;
@@ -313,10 +318,10 @@ function showResult(now){
 function renderResult(result,recorded){
  const won=state.status==='won';
  text('result-eyebrow',won?'★'.repeat(result.rating||1):'');
- text('result-title',state.auroraEnding?'极光下的团聚':won?'到家了':state.lostReason==='time'?'时间到了':state.temperature<=0?'体温过低':'体力耗尽');
+ text('result-title',state.familyEnding?'一个都没落下':state.auroraEnding?'极光下的团聚':won?'到家了':state.lostReason==='time'?'时间到了':state.temperature<=0?'体温过低':'体力耗尽');
  const distance=Math.round(Math.hypot(state.goal.x-state.x,state.goal.z-state.z));
  const missingFish=Math.max(0,state.requiredFood-state.food);
- text('result-copy',won?'幼鸟可以开饭了。':distance>5?`离巢穴还有 ${distance} 米。`:missingFish?`还差 ${missingFish} 条鱼。`:'已经到巢穴附近了。');
+ text('result-copy',state.familyEnding?'两位老朋友也赶上了晚餐。':won?'幼鸟可以开饭了。':distance>5?`离巢穴还有 ${distance} 米。`:missingFish?`还差 ${missingFish} 条鱼。`:'已经到巢穴附近了。');
  text('result-food-label',won?'带回的鱼':'携带的鱼');
  text('result-food',state.food);text('result-time',formatResultTime(state.time));text('result-oil',Math.round(state.maxOil)+'%');
  text('impact-copy',result.netSnags||result.visitorWait?`渔网缠住 ${result.netSnags} 次 · 登陆等候 ${result.visitorWait} 秒`:'');
@@ -349,7 +354,7 @@ function showBoard(diff=difficulty){
 function action(kind){
  if(mode!=='playing'||paused)return;
  const fn={eat,rescue,signal:interact}[kind],succeeded=fn(state);
- if(succeeded){audio.cue(kind);if(kind==='rescue')clearInput();checkpoint();}
+ if(succeeded){audio.cue(kind==='signal'&&state.nearSignal>=0?(state.signals[state.nearSignal].cause==='net'?'adelie':'chinstrap'):kind);if(kind==='rescue')clearInput();checkpoint();}
  lastFood=state.food;lastMessage=state.message;
  if(state.treatment)$('toast').classList.remove('visible');
  else toast(state.message);
@@ -665,7 +670,10 @@ function loop(now){
    if(!reducedHomecoming){
     fishServed=homeFeedingProgress(state.food,resultElapsed).served>homeFeedingProgress(state.food,before).served;
     auroraCue=state.auroraEnding&&before<8.5&&resultElapsed>=8.5;
-    celebrationStarted=before<HOME_CELEBRATION_START&&resultElapsed>=HOME_CELEBRATION_START;
+    if(state.familyEnding){
+     for(const [at,name] of reunionCues)if(before<at&&resultElapsed>=at)audio.cue(name);
+    }
+    celebrationStarted=!state.familyEnding&&before<HOME_CELEBRATION_START&&resultElapsed>=HOME_CELEBRATION_START;
    }
   }
  }
@@ -676,7 +684,7 @@ function loop(now){
  }
  const reel=attract(now);
  scene.render(reel||visual,scenePaused?0:dt);audio.update(reel?{paused:true}:visual,dt);
- if(fishServed)audio.cue('served');
+ if(fishServed)audio.cue(state.familyEnding?'meal'+homeFeedingProgress(state.food,resultElapsed).served:'served');
  if(auroraCue)audio.cue('aurora');
  if(celebrationStarted)audio.cue('celebrate');
  if(resultPending&&resultElapsed>=resultDuration-1e-8)showResult(now);

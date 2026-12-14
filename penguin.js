@@ -26,8 +26,8 @@ const speciesModels = {
   },
   chick: {
     profile: [[.13,.002,.002,0],[.25,.40,.37,-.06],[.50,.61,.54,-.035],[.86,.72,.60,0],[1.18,.71,.59,.02],[1.47,.61,.53,.04],[1.67,.54,.49,.075],[1.82,.56,.51,.107],[2.04,.62,.55,.117],[2.24,.56,.51,.104],[2.41,.36,.37,.077],[2.50,.002,.002,.062]],
-    coat:'#7a8890', shoulder:'#a1afb2', belly:'#dedbd3', eyeY:2.155, eyeAngle:.82, iris:'#3d352f', eyeSize:.10,
-    bill:[1.981,.60,.26,.131,.083,'#59616a','#393b42','#86858a'],
+    coat:'#728699', shoulder:'#9badb7', belly:'#ece9df', eyeY:2.132, eyeAngle:.69, iris:'#53372e', eyeSize:.116,
+    bill:[1.981,.60,.27,.134,.086,'#313741','#231f2a','#656974'],
     flipper:[.62,1.47,.97,.26,.145], foot:[.29,.73,'#786669','#4b4247'], tail:.65,
     bellyMark:[.97,.79,1.38],
   },
@@ -121,21 +121,49 @@ function bodySurface(model){
 }
 
 function buildBody(model,name,point,rows,sides){
-  const dark=color(model.coat),light=color(model.shoulder),belly=color(model.belly),down=color('#4d5a65'),mix=new THREE.Color();
+  const dark=color(model.coat),light=color(model.shoulder),belly=color(model.belly),down=color('#253346'),mix=new THREE.Color();
   const [mid,vertical,angular]=model.bellyMark;
   const min=model.profile[0][0],max=model.profile.at(-1)[0];
   return surface(rows,sides,(v,u)=>{
     const y=lerp(min,max,v),angle=(u-.5)*tau,side=Math.abs(angle);
-    const grain=.94+.05*Math.cos(38*y+Math.cos(angle*19)*.75)+.025*Math.sin(y*101+angle*37);
+    const grain=.975+.017*Math.cos(38*y+Math.cos(angle*19)*.75)+.019*Math.sin(y*101+angle*37);
     const bib=smooth(1-((y-mid)/vertical)**2-(side/angular)**2,-.065,.055);
     const face=name==='chinstrap'
       ? smooth(y,1.55+side*.10,1.68+side*.10)*(1-smooth(y,2.19+.17*Math.sin(side),2.235+.17*Math.sin(side)))*(1-smooth(side,1.76,1.93))
-      : name==='chick'?smooth(1-((y-2.03)/.36)**2-(side/1.32)**2,-.06,.11):0;
+      : name==='chick'?smooth(1-((y-2.045)/.30)**2-((side-.52)/.855)**2,-.09,.115):0;
     mix.copy(dark).lerp(light,.21+.28*Math.sin(side)**2+.16*smooth(y,.9,2.2));
-    if(name==='chick')mix.lerp(down,smooth(y,1.93,2.47)*.58);
+    if(name==='chick')mix.lerp(down,smooth(y,1.67,2.15));
     mix.lerp(belly,Math.max(bib,face)).multiplyScalar(grain);
     return [...point(y,angle),rgba(mix)];
   });
+}
+
+// Small fans at the silhouette catch the side light. They borrow the normals
+// and colours of the skin and are batched into the same mesh as the body.
+function chickDown(body,rows,sides){
+  const {position,normal,color}=body.attributes,xyz=[],normals=[],paint=[],indices=[];
+  const p=new THREE.Vector3(),n=new THREE.Vector3(),right=new THREE.Vector3(),up=new THREE.Vector3();
+  for(let i=2*sides;i<rows*sides;i++){
+    p.fromBufferAttribute(position,i);n.fromBufferAttribute(normal,i);
+    if((p.y>1.7&&p.z>.08&&p.y<2.42)||n.lengthSq()<.5)continue;
+    right.set(n.z,0,-n.x).normalize();up.crossVectors(n,right);
+    const seed=.5+.5*Math.sin(i*631.37),base=xyz.length/3;
+    const width=.018+.018*seed,tip=.012+.023*seed;
+    const add=(x,y,z,light)=>{
+      for(const axis of ['x','y','z'])xyz.push(p[axis]+x*right[axis]+y*up[axis]+z*n[axis]);
+      normals.push(n.x,n.y,n.z);
+      paint.push(color.getX(i)*light,color.getY(i)*light,color.getZ(i)*light,1);
+    };
+    add(-width,.012,-.004,.95);add(width,.012,-.004,.95);
+    add((seed-.5)*.027,-.036,tip,1.21);
+    indices.push(base,base+2,base+1);
+  }
+  const g=new THREE.BufferGeometry();
+  g.setAttribute('position',new THREE.Float32BufferAttribute(xyz,3));
+  g.setAttribute('normal',new THREE.Float32BufferAttribute(normals,3));
+  g.setAttribute('color',new THREE.Float32BufferAttribute(paint,4));
+  g.setIndex(indices);
+  return g;
 }
 
 // Ribbons and rings use the same body profile as the skin and sit just above it.
@@ -177,8 +205,9 @@ function buildEyes(model,point){
     const size=model.eyeSize;
     parts.push(ellipsoid([size*1.19,size*1.08,size*.43],base.toArray(),rgba(black),orientation));
     parts.push(ellipsoid([size*.89,size*.86,size*.36],local(0,0,size*.15),rgba(iris),orientation));
-    parts.push(ellipsoid([size*.53,size*.59,size*.13],local(-.003,0,size*.42),rgba(dark),orientation));
-    parts.push(ellipsoid([size*.20,size*.20,size*.07],local(-size*.22,size*.27,size*.49),glint,orientation));
+    parts.push(ellipsoid([size*.63,size*.67,size*.13],local(-.003,0,size*.42),rgba(dark),orientation));
+    parts.push(ellipsoid([size*.22,size*.22,size*.07],local(-size*.23,size*.29,size*.51),glint,orientation));
+    parts.push(ellipsoid([size*.09,size*.09,size*.046],local(size*.27,-size*.22,size*.525),glint,orientation));
   }
   return merge(parts);
 }
@@ -195,7 +224,10 @@ function buildBill(model,part='both'){
     shade.multiplyScalar(.95+.07*Math.sin(Math.PI*v));
     return [Math.sin(a)*width,y,baseZ+length*v,rgba(shade)];
   },{reverse:true});
-  if(part==='lower')return shell(false).translate(0,-baseY,-baseZ);
+  if(part==='lower'){
+    const tongue=ellipsoid([baseWidth*.53,.016,length*.30],[0,baseY-.034,baseZ+length*.355],rgba(color('#c86057')));
+    return merge([shell(false),tongue]).translate(0,-baseY,-baseZ);
+  }
   const parts=[shell(true)];
   if(part==='both')parts.push(shell(false));
   for(const side of [-1,1]){
@@ -286,8 +318,10 @@ function buildModel(name,quality){
   const model=speciesModels[name],point=bodySurface(model),[rows,sides]=detail[quality];
   const [x,y]=model.flipper;
   const [foot]=model.foot;
+  const body=buildBody(model,name,point,rows,sides);
+  const tufts=name==='chick'?[chickDown(body,rows,sides)]:[];
   return {
-    body:merge([buildBody(model,name,point,rows,sides),...headMarkings(model,name,point),...buildTail(model)]),
+    body:merge([body,...tufts,...headMarkings(model,name,point),...buildTail(model)]),
     bill:buildBill(model,name==='chick'?'upper':'both'),
     lowerBill:name==='chick'?buildBill(model,'lower'):null,eyes:buildEyes(model,point),
     wings:[buildWing(model,name,-1),buildWing(model,name,1)],feet:buildFoot(model),oil:buildOil(point,model),
@@ -295,9 +329,44 @@ function buildModel(name,quality){
   };
 }
 
+// Thread the local position through the standard material so the barbs keep
+// their direction when a wing folds, including on the first-person model.
+function plumage(material,oiled=false){
+  material.customProgramCacheKey=()=>oiled?'slick-plumage':'dry-plumage';
+  material.onBeforeCompile=shader=>{
+    shader.vertexShader='varying vec3 quill;\n'+shader.vertexShader.replace(
+      '#include <begin_vertex>','#include <begin_vertex>\n quill=position;');
+    shader.fragmentShader='varying vec3 quill;\n'+shader.fragmentShader.replace('#include <color_fragment>',`
+      #include <color_fragment>
+      vec2 axis=mat2(.82,-.57,.57,.82)*quill.xz;
+      vec2 grain=axis*vec2(341.,392.)+quill.y*vec2(20.,-18.)+sin(axis.yx*37.+quill.y*33.)*.72;
+      vec2 detail=1.-smoothstep(vec2(1.25),vec2(3.25),fwidth(grain));
+      float barbs=dot(sin(grain),detail)*.5;
+      vec2 strand=axis*vec2(116.,149.)+quill.y*vec2(6.,-9.)+sin(axis.yx*16.+quill.y*24.);
+      float clump=dot(sin(strand),1.-smoothstep(vec2(1.),vec2(3.),fwidth(strand)))*.5;
+      ${oiled?`
+        // Spread from the lower belly and flipper tips. During washing the
+        // shoulders clear first and the edges break up along individual barbs.
+        float region=quill.y<0.? .47+quill.y*.37 : (quill.y-.42)*.36;
+        float edge=region+.095*clump+.055*barbs+.075*sin(quill.z*23.+quill.y*13.);
+        float wet=smoothstep(0.,.26,opacity)*smoothstep(edge-.28,edge+.17,opacity);
+        diffuseColor.a=vColor.a*wet;
+        diffuseColor.rgb*=.75+.18*barbs+.54*clump;
+      `:`
+        diffuseColor.rgb*=1.+.14*barbs+.062*clump;
+      `}
+    `).replace('#include <opaque_fragment>',`
+      float fuzz=1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.);
+      outgoingLight+=vec3(.48,.76,1.)*fuzz*fuzz*(.068+barbs*.025);
+      #include <opaque_fragment>
+    `);
+  };
+  return material;
+}
+
 export function createPenguinFactory(){
   const cached=new Map(),stains=new Set();
-  const feathers=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.69});
+  const feathers=plumage(new THREE.MeshStandardMaterial({vertexColors:true,roughness:.69}));
   const keratin=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.44});
   const eyes=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.19});
   const materials=[feathers,keratin,eyes];
@@ -312,7 +381,7 @@ export function createPenguinFactory(){
     left.rotation.z=-.29;right.rotation.z=.29;
     const feet=[new THREE.Group(),new THREE.Group()];torso.add(...feet);
     const stainMat=new THREE.MeshStandardMaterial({vertexColors:true,roughness:.28,metalness:.13,transparent:true,side:THREE.DoubleSide,opacity:0,visible:false,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-2});
-    stains.add(stainMat);
+    stains.add(plumage(stainMat,true));
     let name=chick?'chick':Object.hasOwn(speciesModels,species)&&species!=='chick'?species:'gentoo';
     let level=Object.hasOwn(detail,quality)?quality:'medium';
     const first=template(name,level);
