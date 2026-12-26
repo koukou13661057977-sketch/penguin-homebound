@@ -1,4 +1,4 @@
-import {FISH_CLEARANCE,waterClearanceAt} from './world.js';
+import {FISH_CLEARANCE,waterClearanceAt} from './world.js?v=4.0.0-release';
 
 const cycleAt = (item,time) => (time+item.phase)%item.period;
 const driftAt = (item,time) => Math.sin(cycleAt(item,time)/item.period*2*Math.PI)*item.drift;
@@ -34,7 +34,7 @@ export function updateHazards(state,world,config,dt){
   group.progress=Math.min(1,cycle/closed);
   group.remaining=group.blocked?closed-cycle:0;
   const distance=Math.abs(state.z-group.z);
-  if(group.blocked&&distance>=group.rz&&distance<group.rz+1)state.visitorWait+=dt;
+  if(group.blocked&&distance>=group.rz&&distance<group.rz+4.2)state.visitorWait+=dt;
  }
 }
 

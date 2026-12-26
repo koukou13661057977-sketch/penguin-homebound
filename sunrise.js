@@ -1,4 +1,5 @@
 import * as T from './vendor/three.module.js';
+import {createPolarEnvironment} from './polar-art.js?v=4.0.0-release';
 
 const {smoothstep:s,lerp:mix,clamp}=T.MathUtils,PI=Math.PI;
 const random=i=>T.MathUtils.euclideanModulo(Math.sin(i*17.17+.57)*43758.545,1);
@@ -12,7 +13,7 @@ const snow=(x,z)=>{
 function track(side){
   const points=[];
   for(let k=0;k<=96;k++){
-    const a=k*PI/96,x=side*(.36+11.2*Math.sin(a)**3);
+    const a=k*PI/96,x=side*(.12+11.2*Math.sin(a)**3);
     const z=-4.7-.79*(13*Math.cos(a)-5*Math.cos(2*a)-2*Math.cos(3*a)-Math.cos(4*a));
     points.push(new T.Vector3(x,snow(x,z),z));
   }
@@ -25,34 +26,65 @@ function landscape(scene,clock,light){
     fragmentShader:`
     varying vec2 v;
     uniform float ratio,clock,light,altitude;
+    float hash2(vec2 p){
+      vec3 q=fract(vec3(p.xyx)*vec3(.1031,.1030,.0973));
+      q+=dot(q,q.yzx+33.33);
+      return fract((q.x+q.y)*q.z);
+    }
+    float cnoise(vec2 p){
+      vec2 i=floor(p),f=fract(p),u=f*f*(3.-2.*f);
+      return mix(mix(hash2(i),hash2(i+vec2(1.,0.)),u.x),mix(hash2(i+vec2(0.,1.)),hash2(i+1.),u.x),u.y);
+    }
+    float fbm(vec2 p){
+      float s=0.,a=.52;mat2 m=mat2(.8,.6,-.6,.8);
+      for(int i=0;i<5;i++){s+=a*cnoise(p);p=m*p*2.03+vec2(13.4,7.1);a*=.49;}
+      return s;
+    }
     float ridge(float p){
       return .5*abs(sin(7.*p+.8))+.2*sin(21.*p)+.115*sin(43.*p+.62)+.06*sin(87.*p)+.024*sin(159.*p);
     }
     void main(){
       float x=(v.x-.5)*ratio;
       float y=v.y+altitude;
-      vec3 apricot=mix(vec3(.48,.39,.74),vec3(.99,.35,.13),light);
-      vec3 sky=mix(apricot,vec3(.063,.104,.34),smoothstep(.52,1.01,y));
-      float cloud=y+sin(x*8.+clock*.13)*.019+.004*sin(45.*x);
-      sky+=vec3(.26,.12,.12)*smoothstep(.81,.845,cloud)*(1.-smoothstep(.845,.88,cloud));
+      vec3 horizonCol=mix(vec3(.52,.41,.76),vec3(1.,.44,.20),light);
+      vec3 midCol=mix(vec3(.24,.26,.58),vec3(.78,.42,.56),light*.85);
+      vec3 zenithCol=mix(vec3(.048,.082,.26),vec3(.085,.14,.39),light*.6);
+      vec3 sky=mix(horizonCol,midCol,smoothstep(.45,.78,y));
+      sky=mix(sky,zenithCol,smoothstep(.72,1.08,y));
+      // Delicate dawn stars fading gently as the sun climbs.
+      vec2 sCell=vec2(x,y)*92.;
+      float st=hash2(floor(sCell));
+      float star=(1.-smoothstep(.02,.11,length(fract(sCell)-.5)))*step(.968,st)*smoothstep(.64,.94,y)*(1.-light*.55);
+      sky+=vec3(1.,.96,.88)*star*(.68+.32*sin(clock*2.5+st*190.));
+      // Volumetric golden dawn cloud bands lit from beneath by the rising sun.
       vec2 p=vec2(x-min(.24,.26*ratio),y-.63-.072*light);
       float d=length(p);
       float phi=atan(p.y,p.x);
-      float shafts=.26*pow(abs(sin(phi*6.)),14.)+.1*pow(abs(sin(phi*13.+1.)),20.);
-      sky+=vec3(1.,.69,.31)*(exp(-d*6.)*.92+shafts*exp(-d*3.))*light;
-      sky+=vec3(1.,1.,.72)*(1.-smoothstep(.052,.054,d))*light;
+      vec2 cUV=vec2(x*2.6+clock*.018,y*8.5);
+      float cloud=fbm(cUV+vec2(fbm(cUV*.6)*.5,0.));
+      float cloudBand=smoothstep(.66,.80,y)*(1.-smoothstep(.88,1.04,y));
+      float cloudMask=smoothstep(.46,.76,cloud)*cloudBand;
+      vec3 cloudDark=mix(vec3(.26,.22,.46),vec3(.52,.30,.44),light);
+      vec3 cloudBright=mix(vec3(.76,.56,.72),vec3(1.,.82,.56),light);
+      float sunRim=exp(-d*2.8)*light;
+      sky=mix(sky,mix(cloudDark,cloudBright,smoothstep(.4,.72,cloud)+sunRim*.55),cloudMask*.72);
+      // Soft atmospheric sun corona & layered volumetric god rays.
+      float shafts=.22*pow(abs(sin(phi*6.+clock*.08)),12.)+.11*pow(abs(sin(phi*13.+1.1-clock*.06)),18.)+.05*pow(abs(sin(phi*21.+2.4)),24.);
+      sky+=vec3(1.,.72,.36)*(exp(-d*5.6)*.76+shafts*exp(-d*2.75))*light;
+      sky+=vec3(1.,.98,.80)*(1.-smoothstep(.048,.055,d))*light;
+      // Three layered alpine mountain silhouettes with sunlit snow caps & atmospheric perspective.
       for(int i=0;i<3;i++){
         float n=float(i);
         float q=x*(1.4+.4*n)+n*2.;
         float high=.5-.046*n+ridge(q)*.147+min(.13,abs(x)*.32);
         float ice=smoothstep(-.045,.04,y-high+ridge(q+y*.27)*.074);
-        vec3 shade=mix(vec3(.14,.18,.42),vec3(.61,.43,.6),.8-n*.3);
-        vec3 peak=mix(shade,vec3(1.,.83,.76),ice);
-        peak+=vec3(.42,.19,.12)*light*exp(-abs(x)*5.);
-        sky=mix(sky,peak,1.-smoothstep(high-.001,high+.001,y));
+        vec3 shade=mix(vec3(.13,.17,.40),vec3(.58,.41,.60),.82-n*.28);
+        vec3 peak=mix(shade,vec3(1.,.87,.78),ice);
+        peak+=vec3(.48,.24,.14)*light*exp(-abs(x-min(.24,.26*ratio))*3.8);
+        peak=mix(peak,horizonCol*.9,.18*(2.-n)*light);
+        sky=mix(sky,peak,1.-smoothstep(high-.0012,high+.0012,y));
       }
       gl_FragColor=vec4(sky,1.);
-      #include <colorspace_fragment>
     }`
   }));
   sky.frustumCulled=false;sky.renderOrder=-20;scene.add(sky);
@@ -68,20 +100,23 @@ function landscape(scene,clock,light){
     void main(){
       vec2 q=v.xz;
       float bank=smoothstep(-1.,.2,dot(n,normalize(vec3(-.46,.6,-.81))));
-      float frost=hash(floor(q*65.));
+      float frost=hash(floor(q*68.));
+      float frostFine=hash(floor(q*112.+vec2(7.3,19.1)));
       float drift=sin(q.y*2.7+.7*sin(q.x*1.8+q.y*.45))+.4*sin(q.y*5.7+q.x*.3);
-      float shine=exp(-.09*abs(q.x+.6))*light;
-      vec3 c=mix(vec3(.135,.235,.55),vec3(.58,.68,.94),bank);
-      c=mix(c,vec3(1.,.59,.32),.45*light+.08*drift*light);
+      float shine=exp(-.08*abs(q.x+.4))*light;
+      vec3 c=mix(vec3(.14,.24,.56),vec3(.62,.72,.96),bank);
+      c=mix(c,vec3(1.,.62,.36),.46*light+.08*drift*light);
       float sunset=smoothstep(-3.,14.,-q.y)*light;
-      c+=vec3(.22,.15,.12)*shine+drift*.027+frost*.04;
-      c=mix(c,vec3(1.,.72,.45),sunset*.45);
+      c+=vec3(.26,.17,.12)*shine+drift*.028+frost*.035;
+      c=mix(c,vec3(1.,.76,.50),sunset*.48);
       float tint=smoothstep(.4,1.,length(vec2(q.x*.057,(q.y+3.)*.058)));
-      c=mix(c,vec3(.16,.21,.49)+drift*.042+.15*bank,.58*tint);
-      c+=.12*exp(-.7*abs(q.x-2.-.08*q.y))*sunset;
-      c+=step(.984,frost)*pow(max(0.,sin(v.x*4.+clock*3.+v.z*1.8)),12.)*.36;
+      c=mix(c,vec3(.16,.21,.49)+drift*.042+.15*bank,.55*tint);
+      c+=.14*exp(-.65*abs(q.x-2.-.08*q.y))*sunset;
+      // Dual-scale snow crystal sparkles glinting under golden sunrise light (HDR peaks bloom softly).
+      float sp1=step(.982,frost)*pow(max(0.,sin(v.x*4.+clock*3.2+v.z*1.8)),12.)*.68;
+      float sp2=step(.986,frostFine)*pow(max(0.,cos(v.x*7.-clock*2.7+v.z*3.1)),14.)*.52;
+      c+=vec3(1.25,1.15,1.02)*(sp1+sp2)*(.55+.65*light);
       gl_FragColor=vec4(c,1.);
-      #include <colorspace_fragment>
     }`
   });
   scene.add(new T.Mesh(ground,mat));
@@ -94,26 +129,31 @@ function landscape(scene,clock,light){
 // Several different pieces share a single instance buffer for the distant birds.
 function makeColony(scene,paths){
   const count=56,part=new T.Object3D(),root=new T.Object3D();
-  const mesh=new T.InstancedMesh(new T.SphereGeometry(1,10,7),new T.MeshStandardMaterial({roughness:.83}),count*9);
+  const mesh=new T.InstancedMesh(new T.SphereGeometry(1,10,7),new T.MeshStandardMaterial({roughness:.83}),count*10);
   mesh.frustumCulled=false;scene.add(mesh);
-  const paints=['#182943','#f5f1db','#16263c','#ed7632','#172539','#172539','#ffa13c','#ef882e','#e5ecee'].map(c=>new T.Color(c));
-  for(let i=0;i<count*9;i++)mesh.setColorAt(i,paints[i%9]);
+  const paints=['#182943','#f5f1db','#16263c','#ed7632','#172539','#172539','#ffa13c','#ef882e','#e5ecee','#595b84'].map(c=>new T.Color(c));
+  for(let i=0;i<count*10;i++)mesh.setColorAt(i,paints[i%10]);
   const tangent=new T.Vector3(),pt=new T.Vector3();
+  const palette=['#ffebd1','#fff9ce','#ffb871','#ef9258','#ffbc83','#fff7ce','#ffebd3'].map(c=>new T.Color(c));
   const tracks=paths.map(path=>{
     const steps=176,coords=[],cols=[],index=[];
     for(let i=0;i<=steps;i++){
-      path.getPointAt(i/steps,pt);path.getTangentAt(i/steps,tangent);
+      const u=i/steps,taper=s(u,0,.045)*(1-s(u,.955,1));
+      const widthScale=.22+.78*taper;
+      path.getPointAt(u,pt);path.getTangentAt(u,tangent);
       for(let j=0;j<7;j++){
-        const delta=(j-3)*.29,x=pt.x+tangent.z*delta,z=pt.z-tangent.x*delta;
-        coords.push(x,snow(x,z)+.039+.056*(Math.abs(j-3)===2?1:0),z);
-        cols.push(...new T.Color(['#ffebd1','#fff9ce','#ffb871','#ef9258','#ffbc83','#fff7ce','#ffebd3'][j]).toArray());
+        const delta=(j-3)*.29*widthScale,x=pt.x+tangent.z*delta,z=pt.z-tangent.x*delta;
+        const edgeFade=1-Math.abs(j-3)/3.3;
+        coords.push(x,snow(x,z)+.039+.056*(Math.abs(j-3)===2?1:0)*widthScale,z);
+        const col=palette[j];
+        cols.push(col.r,col.g,col.b,clamp(taper*1.15*(.45+.55*edgeFade),0,1));
         const k=i*7+j;
         if(i&&j)index.push(k-8,k-1,k,k-8,k,k-7);
       }
     }
     const geo=new T.BufferGeometry();
     geo.setAttribute('position',new T.Float32BufferAttribute(coords,3));
-    geo.setAttribute('color',new T.Float32BufferAttribute(cols,3));geo.setIndex(index);
+    geo.setAttribute('color',new T.Float32BufferAttribute(cols,4));geo.setIndex(index);
     const track=new T.Mesh(geo,new T.MeshBasicMaterial({side:T.DoubleSide,vertexColors:true,transparent:true,depthWrite:false,toneMapped:false}));
     scene.add(track);return track;
   });
@@ -134,17 +174,23 @@ function makeColony(scene,paths){
         if(progress<.002||u<.003)continue;
         curve.getPointAt(u,pt);curve.getTangentAt(u,tangent);
         const seed=i+side*31,wobble=Math.sin(time*5+seed*.78),phase=time*7+seed;
-        const x=pt.x+.14*wobble+(side?1:-1)*depart*(1.3+7*s(u,.35,1)),
-          z=pt.z+.16*Math.sin(phase)-depart*6*s(u,.25,.9);
-        const size=(.42+.11*random(seed))*s(u,0,.035)*s(time,7.9+i*.021,8.42+i*.021)*(1-depart*s(u,.36,.73));
-        root.position.set(x,snow(x,z)+size*(.11+.24*Math.abs(wobble)),z);
-        root.rotation.set(.27+.12*wobble,Math.atan2(tangent.x,tangent.z),Math.sin(phase)*.13,'YXZ');
+        const x=clamp(pt.x+.14*wobble+(side?1:-1)*depart*(1.1+4.6*s(u,.35,1)),-14.2,14.2),
+          z=clamp(pt.z+.16*Math.sin(phase)-depart*4.2*s(u,.25,.9),-16.5,4.2);
+        const ridgeFade=1-depart*s(Math.abs(x),10.5,14.2);
+        const size=(.42+.11*random(seed))*s(u,0,.035)*s(time,7.9+i*.021,8.42+i*.021)*(1-depart*s(u,.36,.73))*ridgeFade;
+        if(size<.04)continue;
+        const groundY=snow(x,z);
+        root.position.set(x,groundY+size*(.015+.095*Math.abs(wobble)*(1-depart*.55)),z);
+        root.rotation.set(.21+.09*wobble,Math.atan2(tangent.x,tangent.z),Math.sin(phase)*.11,'YXZ');
         root.scale.setScalar(size);root.updateMatrix();
         piece(0,.79,0,.58,.79,.54);piece(0,.78,.21,.51,.68,.42);
         piece(0,1.58,.07,.47,.47,.45);piece(0,1.53,.53,.14,.095,.21);
         const spread=1.22+Math.sin(phase)*.6;
         piece(-.69,1,.04,.11,.55,.17,-spread);piece(.69,1,.04,.11,.55,.17,spread);
         piece(-.22,.08,.14,.18,.085,.31);piece(.22,.08,.14,.18,.085,.31);piece(0,1.89,.14,.46,.095,.29);
+        // Subtle grounded contact disc beneath feet so distant birds sit firmly on the snow.
+        part.position.set(x,groundY+.02,z);part.rotation.set(0,0,0);part.scale.set(size*.68,.018,size*.78);part.updateMatrix();
+        mesh.setMatrixAt(n++,part.matrix);
       }
     }
     mesh.count=n;mesh.instanceMatrix.needsUpdate=true;
@@ -201,12 +247,13 @@ function powder(scene,clock){
 
 export function createReunion(penguin){
   const scene=new T.Scene(),camera=new T.PerspectiveCamera(39,1,.06,215);
+  let sunriseEnv=null;
   const clock={value:0},light={value:0};
   const sky=landscape(scene,clock,light);
   const march=makeColony(scene,[-1,1].map(track)),spray=powder(scene,clock);
-  const rim=new T.DirectionalLight(0xffc681,3.8),fill=new T.DirectionalLight(0xffedde,1.95);
+  const rim=new T.DirectionalLight(0xffc074,3.8),fill=new T.DirectionalLight(0xffefe2,2.05);
   fill.position.set(4,7,6);rim.position.set(-4,4,-6);
-  scene.add(new T.HemisphereLight(0xfff0ed,0xc5d7ff,1.95),fill,rim);
+  scene.add(new T.HemisphereLight(0xfff1eb,0xc2d6ff,1.85),fill,rim);
   const unit=new T.PlaneGeometry(2,2).rotateX(-PI/2);
   const family=[{scale:1.14},{scale:.9,species:'adelie'},{scale:.88,species:'chinstrap'},
                 {scale:.69,chick:true},{scale:.74,chick:true}].map(opts=>{
@@ -231,10 +278,15 @@ export function createReunion(penguin){
     tip.position.set(sign*.09,0,.05);tip.scale.set(.082,.042,.18);tip.rotation.y=sign*.64;tail.add(tip);
   }
   scene.add(tail);
-  function draw(renderer,state,time,aspect,quality){
+  function draw(renderer,state,time,aspect,quality,postFX=null){
+    if(!sunriseEnv){
+      sunriseEnv=createPolarEnvironment(renderer,'sunrise');
+      scene.environment=sunriseEnv.texture;
+    }
     clock.value=time;
     const sunrise=light.value=s(time,8.3,10.6);
-    rim.intensity=1.8+sunrise*3;
+    scene.environmentIntensity=.44+.34*sunrise;
+    rim.intensity=1.7+sunrise*2.8;
     const wide=s(time,6.35,8.39),up=s(time,8.62,10.28)*(1-s(time,10.93,11.97));
     const finale=time>=12.56;
     const rush=finale?0:s(time,11.38,12.6);
@@ -298,9 +350,21 @@ export function createReunion(penguin){
       family[4].billTip(tail.position);
       tail.rotation.z=Math.sin(time*43)*.94;tail.scale.setScalar(1-s(time,6.3,6.54));
     }
-    renderer.render(scene,camera);
+    if(postFX){
+      postFX.render(scene,camera,{
+        bloom:(.38+.18*sunrise)*(quality==='low'?.6:1),
+        threshold:.82,
+        exposure:1.02,
+        warmth:.28+.55*sunrise,
+        vignette:.18,
+      });
+    }else{
+      renderer.toneMapping=T.ACESFilmicToneMapping;
+      renderer.render(scene,camera);
+    }
   }
   function dispose(release){
+    if(sunriseEnv){sunriseEnv.dispose();sunriseEnv=null;}
     scene.traverse(o=>{release(o.geometry);release(o.material);if(o.isInstancedMesh)o.dispose();});
   }
   return {draw,dispose};

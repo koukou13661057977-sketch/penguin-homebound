@@ -1,6 +1,6 @@
-import {WORLD,BOOTH_WORLD,getWorld,stageAt,laneAt,terrainAt} from './world.js';
-import {initHazards,updateHazards,updateFish,blockLanding,catchNet,workFree} from './hazards.js';
-import {FIRST_PERSON_PITCH,wrapViewYaw,clampViewPitch} from './controls.js';
+import {WORLD,BOOTH_WORLD,getWorld,stageAt,laneAt,terrainAt,campLayout,shelterRock} from './world.js?v=4.0.0-release';
+import {initHazards,updateHazards,updateFish,blockLanding,catchNet,workFree} from './hazards.js?v=4.0.0-release';
+import {FIRST_PERSON_PITCH,wrapViewYaw,clampViewPitch} from './controls.js?v=4.0.0-release';
 export {WORLD,BOOTH_WORLD,getWorld,terrainAt};
 export const worldFor=s=>getWorld(s?.mode);
 export const SPECIES_RULESET=3;
@@ -14,9 +14,15 @@ const SPECIES=Object.keys(SPECIES_TRAITS);
 const clamp=(v,a,b)=>Math.min(b,Math.max(a,v));
 const distance=(a,b)=>Math.hypot(a.x-b.x,a.z-b.z);
 const inside=(x,z,p,margin=0)=>((x-p.x)/(p.rx+margin))**2+((z-p.z)/(p.rz+margin))**2<=1;
+const insideRect=(x,z,box,margin=0)=>Math.abs(x-box.x)<=box.halfWidth+margin&&Math.abs(z-box.z)<=box.halfDepth+margin;
 export function isBlocked(x,z,world=WORLD){
  const lane=laneAt(z,world);
- return Math.abs(x-lane.x)>lane.halfWidth||world.obstacles.some(p=>inside(x,z,p,.6));
+ if(Math.abs(x-lane.x)>lane.halfWidth||world.obstacles.some(p=>inside(x,z,p,.6)))return true;
+ if((world.shelters||[]).some((s,i)=>inside(x,z,shelterRock(s,world,i),.45)))return true;
+ return (world.rescues||[]).some(camp=>{
+  const {hut,pad}=campLayout(camp,world);
+  return insideRect(x,z,hut,.35)||insideRect(x,z,pad,.22);
+ });
 }
 function tell(s,message,seconds=4){s.message=message;s.messageUntil=s.time+seconds;}
 export function createRun(difficulty='normal',options={}){
@@ -33,7 +39,7 @@ export function createRun(difficulty='normal',options={}){
  signals:world.signals.map(p=>({...p,reported:false,reportedAt:null,careProgress:0})),signalsReported:0,nearSignal:-1,
  goal:{...world.goal},nearRescue:-1,inShelter:false,treatment:null,
  current:{x:1,z:0},spread:0,wind:0,windWarning:false,oilWarning:false,
- caught:0,oilContacts:0,rescuesUsed:0,inOil:false,exposureSeconds:0,oilEnergyCost:0,oilColdCost:0,fishEaten:0,maxOil:0,
+ caught:0,oilContacts:0,rescuesUsed:0,inOil:false,inPlastic:false,exposureSeconds:0,oilEnergyCost:0,oilColdCost:0,fishEaten:0,maxOil:0,
  lostReason:'',message:'带 4 条鱼回巢。多捕的可以补充体力。',messageUntil:8,
  _goalHintUntil:0,_oilWarned:false,_fishWarned:false,_windWarned:false,_lowFoodWarned:false,
  };
@@ -86,6 +92,7 @@ function contacts(s){
  s.nearRescue=s.rescues.findIndex(c=>distance(s,c)<5);
  s.nearSignal=s.signals.findIndex(c=>distance(s,c)<5.5);
  s.inShelter=s.terrain==='ice'&&s.shelters.some(p=>distance(s,p)<4.5)&&!touching;
+ s.inPlastic=s.terrain==='water'&&(s.plastics||[]).some(p=>inside(s.x,s.z,p));
  return touching;
 }
 export function step(s,input={},elapsed=0){
@@ -108,7 +115,7 @@ export function step(s,input={},elapsed=0){
  // Older resumable runs still use the physics and leaderboard they started with.
  const traits=s.rankingRuleset===SPECIES_RULESET?SPECIES_TRAITS[s.species]:undefined;
  const topSpeed=s.terrain==='water'?4.6*(traits?.swimSpeed??1):sliding?7.3:3.9;
- const speed=topSpeed*(1-s.oil*.003)*(s.energy<20?.8:1)*(1-(s.inShelter?0:s.wind)*.27);
+ const speed=topSpeed*(1-s.oil*.003)*(s.inPlastic?.9:1)*(s.energy<20?.8:1)*(1-(s.inShelter?0:s.wind)*.27);
  let responseRate=intent?(sliding?3.5:9):(sliding||s.slide?3:12);
  if(traits?.slideSteering&&sliding&&intent&&s.moving){
   // Ignore small alignment changes so a straight slide accelerates the same way for everyone.
@@ -149,7 +156,7 @@ export function step(s,input={},elapsed=0){
   if(f.active&&f.polluted&&distance(s,f)<5&&!s._fishWarned){tell(s,'油污覆盖的水域暂时无法捕鱼。鱼群会寻找附近的清洁水面。',5);s._fishWarned=true;}
   if(s.terrain==='water'&&f.active&&!f.polluted&&s.food<s.maxFood&&distance(s,f)<2.2){f.active=false;s.food++;s.caught++;tell(s,s.food>=s.requiredFood?`已带上 ${s.food} 条鱼。吃鱼能恢复体力，记得留 4 条给幼鸟。`:`捕到鱼了！再带回 ${s.requiredFood-s.food} 条，就够幼鸟吃了。`,3);}
  }
- if(s.stage===4&&s.food<4&&!s._lowFoodWarned){tell(s,'即将离开捕鱼水域：还没有足够的晚餐。先返回海岸补足 4 条鱼。',7);s._lowFoodWarned=true;}
+ if((s.stage===4||s.z>=440*(world.zScale||1))&&s.food<4&&!s._lowFoodWarned){tell(s,'即将离开捕鱼水域：还没有足够的晚餐。先返回海岸补足 4 条鱼。',7);s._lowFoodWarned=true;}
  if(s.energy<=0||s.temperature<=0){
   s.status='lost';s.lostReason=s.temperature<=0?'体温过低':'体力耗尽';s.moving=s.slide=false;s.vx=s.vz=s.speed=0;
   tell(s,s.temperature<=0?'体温过低，救援人员接手了旅程。下次尽早清理油污，再利用背风处保暖。':'体力耗尽，救援人员接手了旅程。沾油后保暖消耗更大，记得吃鱼和请求救援。',100);
@@ -222,7 +229,12 @@ export function restoreRun(raw){
   if(r.runId!==undefined){if(typeof r.runId!=='string'||r.runId.length>100)return null;s.runId=r.runId;}
   for(const [key,[lo,hi]]of Object.entries(NUMERIC)){if(!Number.isFinite(r[key])||r[key]<lo||r[key]>hi)return null;s[key]=r[key];}
   for(const key of ['food','checkpoint','caught','oilContacts','rescuesUsed','fishEaten'])if(!Number.isInteger(s[key]))return null;
-  if(s.energy<=0||s.temperature<=0||s.maxOil<s.oil||s.checkpoint<stageAt(s.z)||(!legacy&&isBlocked(s.x,s.z)))return null;
+  if(s.energy<=0||s.temperature<=0||s.maxOil<s.oil||s.checkpoint<stageAt(s.z))return null;
+  if(!legacy&&isBlocked(s.x,s.z)){
+   const lane=laneAt(s.z);
+   if(Math.abs(s.x-lane.x)>lane.halfWidth||WORLD.obstacles.some(p=>inside(s.x,s.z,p,.6)))return null;
+   placeLegacySave(s);
+  }
   for(const key of FLAGS){if(typeof r[key]!=='boolean')return null;s[key]=r[key];}
   if(!Array.isArray(r.fish)||r.fish.length!==WORLD.fish.length)return null;
   for(let i=0;i<r.fish.length;i++){

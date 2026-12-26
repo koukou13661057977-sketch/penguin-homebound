@@ -1,12 +1,12 @@
-import {createReunion} from './sunrise.js?v=3.1.0';
+import {createReunion} from './sunrise.js?v=4.0.0-release';
 import * as THREE from './vendor/three.module.js';
-import { getWorld,laneAt,waterClearanceAt,FISH_CLEARANCE } from './world.js';
-import { tr, getLanguage } from './i18n.js?v=3.1.0';
-import { CAMERA_OFFSET } from './controls.js';
-import { createPenguinFactory } from './penguin.js?v=3.1.0';
-import { createSky, paintSwells, createRange, oceanLight, glazeIce, createResponse, createInlet, createFlock } from './polar-art.js?v=3.1.0';
-import { createFieldWorkerFactory } from './field-worker.js?v=3.1.0';
-import { WATER_LEVEL,createWaterClipping,addPassageBanks,formBerg,iceLip,ropeLoop,addHazardModels } from './hazard-scene.js?v=3.1.0';
+import { getWorld,laneAt,waterClearanceAt,FISH_CLEARANCE,campLayout,shelterRock } from './world.js?v=4.0.0-release';
+import { tr, getLanguage } from './i18n.js?v=4.0.0-release';
+import { CAMERA_OFFSET } from './controls.js?v=4.0.0-release';
+import { createPenguinFactory } from './penguin.js?v=4.0.0-release';
+import { createSky, paintSwells, paintSnowBump, createPolarEnvironment, createPostFX, createPolarLandmarks, createPolarWildlife, buildRescueStation, createRange, oceanLight, glazeIce, createResponse, createInlet, createFlock, createStaticBatch, createMeshKit, createKitMaterial } from './polar-art.js?v=4.0.0-release';
+import { createFieldWorkerFactory } from './field-worker.js?v=4.0.0-release';
+import { WATER_LEVEL,createWaterClipping,addPassageBanks,formBerg,iceLip,ropeLoop,addHazardModels } from './hazard-scene.js?v=4.0.0-release';
 
 const PREVIEW_Z=-72;
 export const HOME_FEEDING_MS=9200;
@@ -32,9 +32,9 @@ export function homeFeedingProgress(food,elapsedSeconds){
     visible:serving&&!delivered,celebrating:elapsed>=HOME_CELEBRATION_START};
 }
 
-function surfaceTexture(paint){
+function surfaceTexture(paint,size=256){
   const canvas=document.createElement('canvas');
-  canvas.width=canvas.height=256;
+  canvas.width=canvas.height=size;
   paint(canvas.getContext('2d'),canvas.width);
   const texture=new THREE.CanvasTexture(canvas);
   texture.colorSpace=THREE.SRGBColorSpace;
@@ -180,24 +180,30 @@ export function createScene(canvas, options = {}) {
   const renderer = new THREE.WebGLRenderer({ canvas, antialias: true, alpha: false, powerPreference: 'high-performance' });
   renderer.outputColorSpace = THREE.SRGBColorSpace;
   renderer.toneMapping = THREE.ACESFilmicToneMapping;
-  renderer.toneMappingExposure = 1.08;
+  renderer.toneMappingExposure = 1.02;
   renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+  const postFX = createPostFX(renderer);
   const scene = new THREE.Scene();
+  const polarEnv = createPolarEnvironment(renderer, 'polar');
+  scene.environment = polarEnv.texture;
+  scene.environmentIntensity = .62;
   scene.background = new THREE.Color('#b8dfe4');
   scene.fog = new THREE.Fog('#b8dfe4', 65, 145);
   const camera = new THREE.OrthographicCamera(-28, 28, 21, -21, .1, 230);
   const eyeCamera = new THREE.PerspectiveCamera(65, 1, .08, 230);
   const titleCamera=new THREE.PerspectiveCamera(31,1,.08,165);
   const sky=createSky(scene);
-  const hemisphere = new THREE.HemisphereLight('#e6f8ff', '#285567', 2.15);
+  const hemisphere = new THREE.HemisphereLight('#d6f1ff', '#1e4b62', 1.18);
   scene.add(hemisphere);
-  const sun = new THREE.DirectionalLight('#fff0d6', 3.1);
-  const daylight=new THREE.Color('#fff0d6'),homeLight=new THREE.Color('#ffce95');
+  const sun = new THREE.DirectionalLight('#fff0d2', 3.05);
+  const daylight=new THREE.Color('#fff0d2'),homeLight=new THREE.Color('#ffce92');
   sun.position.set(-25, 55, -35); sun.castShadow = true;
-  sun.shadow.mapSize.set(1024, 1024);
-  Object.assign(sun.shadow.camera, { left: -28, right: 28, top: 32, bottom: -32, near: 1, far: 140 });
-  sun.shadow.bias = -.0008; sun.shadow.normalBias = .045;
-  scene.add(sun, sun.target);
+  sun.shadow.mapSize.set(2048, 2048);
+  Object.assign(sun.shadow.camera, { left: -26, right: 26, top: 28, bottom: -28, near: 2, far: 135 });
+  sun.shadow.bias = -.0005; sun.shadow.normalBias = .032;
+  const rimLight = new THREE.DirectionalLight('#9ad5ff', .48);
+  rimLight.position.set(28, 22, 34);
+  scene.add(sun, sun.target, rimLight, rimLight.target);
   const geo = {
     sphere: new THREE.SphereGeometry(1, 20, 14), small: new THREE.SphereGeometry(1, 12, 8),
     rock: new THREE.IcosahedronGeometry(1, 0), crystal: new THREE.IcosahedronGeometry(1, 1),
@@ -209,13 +215,20 @@ export function createScene(canvas, options = {}) {
   };
   const material = (color, extra={}) => new THREE.MeshStandardMaterial({ color, roughness: .78, ...extra });
   const basic = (color, opacity=1) => new THREE.MeshBasicMaterial({color, transparent:opacity<1,opacity,depthWrite:opacity===1});
-  const seaTexture=surfaceTexture(paintSwells);
+  const maxAniso=Math.min(4,renderer.capabilities.getMaxAnisotropy?.()||1);
+  const seaTexture=surfaceTexture(paintSwells,512);
   seaTexture.colorSpace=THREE.NoColorSpace;
+  seaTexture.anisotropy=maxAniso;
+  const snowBump=surfaceTexture(paintSnowBump,512);
+  snowBump.colorSpace=THREE.NoColorSpace;
+  snowBump.wrapS=snowBump.wrapT=THREE.RepeatWrapping;
+  snowBump.repeat.set(9,9);
+  snowBump.anisotropy=maxAniso;
   const snowTexture=surfaceTexture((ctx,size)=>{
     ctx.fillStyle='#f5fafb';ctx.fillRect(0,0,size,size);
-    for(let i=0;i<2960;i++){
+    for(let i=0;i<7200;i++){
       const x=(i*317.3)%size,y=(Math.sin(i*5.62)*3754+4096)%size;
-      ctx.fillStyle=i%2?'rgba(105,179,212,.19)':'rgba(255,255,255,.85)';
+      ctx.fillStyle=i%2?'rgba(105,179,212,.18)':'rgba(255,255,255,.88)';
       ctx.fillRect(x,y,1+(i%6)*.32,1);
     }
     // Blue ice seen under a thin cover of snow. Red stays nearly constant
@@ -224,7 +237,7 @@ export function createScene(canvas, options = {}) {
       for(let k=0;k<8;k++){
         const a=angle+.44*Math.sin(k*19.8+seed);
         const px=x+length*Math.cos(a)/8,py=y+length*Math.sin(a)/8;
-        for(const [offset,width,tint] of [[0,2.8,'#eee7ef'],[-.84,1.2,'#fffefe'],[0,1.55,'#f068fc']]){
+        for(const [offset,width,tint] of [[0,3.2,'#eee7ef'],[-1.1,1.4,'#fffefe'],[0,1.8,'#f068fc']]){
           ctx.lineWidth=width*(.4+depth*.31)*(1-k*.083);
           ctx.strokeStyle=tint;ctx.beginPath();ctx.moveTo(x+offset,y);ctx.lineTo(px+offset,py);ctx.stroke();
         }
@@ -232,24 +245,34 @@ export function createScene(canvas, options = {}) {
         x=px;y=py;
       }
     }
-    fracture(11,89,108,.86,2,31);
-    fracture(184,228,105,-1.26,2,53);
-    fracture(236,22,56,2.96,1,13);
-  });
+    fracture(22,178,216,.86,2,31);
+    fracture(368,456,210,-1.26,2,53);
+    fracture(472,44,112,2.96,1,13);
+  },512);
   snowTexture.wrapS=snowTexture.wrapT=THREE.RepeatWrapping;
   snowTexture.repeat.set(5,5);
+  snowTexture.anisotropy=maxAniso;
   seaTexture.wrapS=seaTexture.wrapT=THREE.RepeatWrapping;
   seaTexture.repeat.set(420/17,(WORLD.bounds.maxZ+240)/17);
-  const slick=new THREE.MeshBasicMaterial({map:surfaceTexture(paintSlick),toneMapped:false});
+  const slick=new THREE.MeshBasicMaterial({map:surfaceTexture(paintSlick),toneMapped:false,transparent:true,depthWrite:false});
   const m = {
-    ice:material('#bdebf4',{roughness:.32,opacity:.87,transparent:true}), side:material('#599bbc'), snow:material('#f1f7fa',{map:snowTexture}),
-    orange:material('#ed8a40'), white:material('#f8fcf8'),
-    rock:material('#819aa2'), navy:material('#26485a'), fish:material('#ffffff',{vertexColors:true,metalness:.11,roughness:.36,side:THREE.DoubleSide}),
-    oil:material('#121c28',{metalness:.6,roughness:.22}),
+    ice:new THREE.MeshPhysicalMaterial({color:'#bceef8',roughness:.18,clearcoat:.75,clearcoatRoughness:.18,opacity:.88,transparent:true,envMapIntensity:1.1}),
+    side:material('#4a8fb5',{roughness:.58,envMapIntensity:.7}),
+    snow:material('#eef6fa',{map:snowTexture,bumpMap:snowBump,bumpScale:.095,roughness:.88,envMapIntensity:.28}),
+    orange:new THREE.MeshPhysicalMaterial({color:'#e87c32',roughness:.46,metalness:.06,clearcoat:.24,clearcoatRoughness:.36,envMapIntensity:.85}),
+    white:material('#f5faf8',{roughness:.68,envMapIntensity:.5}),
+    rock:material('#738e98',{roughness:.76,metalness:.08,envMapIntensity:.7}),
+    navy:material('#1b3c4f',{roughness:.38,metalness:.42,envMapIntensity:1.15}),
+    glass:new THREE.MeshPhysicalMaterial({color:'#163a4f',roughness:.06,metalness:.26,clearcoat:1.,clearcoatRoughness:.05,envMapIntensity:1.85}),
+    warmGlow:new THREE.MeshStandardMaterial({color:'#ffe8b0',emissive:'#ffaa38',emissiveIntensity:2.4,roughness:.20}),
+    solar:new THREE.MeshPhysicalMaterial({color:'#133658',roughness:.14,metalness:.55,clearcoat:.9,clearcoatRoughness:.12,envMapIntensity:1.65}),
+    redCross:new THREE.MeshStandardMaterial({color:'#d83a2e',emissive:'#7a1812',emissiveIntensity:.35,roughness:.45}),
+    fish:new THREE.MeshPhysicalMaterial({color:'#ffffff',vertexColors:true,metalness:.34,roughness:.20,clearcoat:.72,clearcoatRoughness:.16,side:THREE.DoubleSide,envMapIntensity:1.45}),
+    oil:material('#0e1722',{metalness:.66,roughness:.16,envMapIntensity:1.25}),
     slick,waterSlick:clipWater(slick.clone()),slickRim:clipWater(basic('#c49bae',.76)),
-    foam:clipWater(basic('#bbefea',.32)),glimmer:clipWater(new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false})),
-    contact:basic('#174457',.2), tracks:basic('#6fa8b9',.24),
-    water:material('#328b9e',{roughness:.37,metalness:.14,map:seaTexture}),
+    foam:clipWater(basic('#c8f6f2',.36)),glimmer:clipWater(new THREE.MeshBasicMaterial({vertexColors:true,transparent:true,depthWrite:false})),
+    contact:basic('#12374a',.26), tracks:basic('#66a0b5',.28),
+    water:material('#1a6f87',{roughness:.34,metalness:.10,map:seaTexture,envMapIntensity:.22}),
     safe:basic('#8fcfc2',.3), warm:basic('#e3bb7d',.4), cleanup:basic('#d5fcf5',.62),
   };
   const fishModel=goldenFish();
@@ -279,13 +302,21 @@ export function createScene(canvas, options = {}) {
   const labelCache=new Map(),sceneLabels=[];
   function paintLabel(entry,language=getLanguage()){
     const ctx=entry.canvas.getContext('2d'),text=tr(entry.text,language);
-    ctx.clearRect(0,0,512,112);ctx.fillStyle='rgba(17,50,60,.83)';ctx.beginPath();ctx.roundRect(3,7,506,98,22);ctx.fill();
-    ctx.fillStyle=entry.color;ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='600 36px "Segoe UI","Microsoft YaHei",sans-serif';
-    const size=Math.min(36,36*468/Math.max(1,ctx.measureText(text).width));
+    ctx.clearRect(0,0,512,112);
+    const bg=ctx.createLinearGradient(0,6,0,106);
+    bg.addColorStop(0,'rgba(16,52,65,.88)');bg.addColorStop(1,'rgba(9,31,42,.92)');
+    ctx.fillStyle=bg;ctx.beginPath();ctx.roundRect(6,8,500,96,26);ctx.fill();
+    ctx.strokeStyle='rgba(196,238,248,.34)';ctx.lineWidth=2.5;ctx.stroke();
+    ctx.strokeStyle='rgba(255,255,255,.16)';ctx.lineWidth=1.5;
+    ctx.beginPath();ctx.moveTo(36,11);ctx.lineTo(476,11);ctx.stroke();
+    ctx.shadowColor='rgba(4,16,24,.55)';ctx.shadowBlur=6;ctx.shadowOffsetY=2;
+    ctx.fillStyle=entry.color;ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='600 35px "Segoe UI","Microsoft YaHei",sans-serif';
+    const size=Math.min(35,35*456/Math.max(1,ctx.measureText(text).width));
     ctx.font=`600 ${size}px "Segoe UI","Microsoft YaHei",sans-serif`;ctx.fillText(text,256,57);
+    ctx.shadowColor='transparent';
     if(entry.material)entry.material.map.needsUpdate=true;
   }
-  function label(text,color='#f0f5e8',width=8){
+  function label(text,color='#f0f5e8',width=8,maxDepth=30){
     const key=text+color;
     if(!labelCache.has(key)){
       const c=document.createElement('canvas');c.width=512;c.height=112;
@@ -295,7 +326,7 @@ export function createScene(canvas, options = {}) {
     }
     const sprite=new THREE.Sprite(labelCache.get(key).material);
     sprite.scale.set(width,width*112/512,1);
-    sceneLabels.push({sprite,width});
+    sceneLabels.push({sprite,width,maxDepth});
     return sprite;
   }
   // Keep the existing sprite, material and texture when the player switches language.
@@ -303,9 +334,14 @@ export function createScene(canvas, options = {}) {
   function flag(p,x,z,scale=1){box(m.navy,p,x,2*scale,z,.1,4*scale,.1);const f=box(m.orange,p,x+.65*scale,3.5*scale,z,1.3*scale,.68*scale,.05);return f;}
   const water=mesh(geo.plane,m.water,scene,0,WATER_LEVEL,WORLD.goal.z/2,420,WORLD.bounds.maxZ+240,1);water.rotation.x=-Math.PI/2;
   const seaClock=oceanLight(m.water,m.slick,m.waterSlick,m.snow),flock=createFlock(scene),range=createRange(scene);
-  const glacier=material('#ffffff',{roughness:.62,map:seaTexture,vertexColors:true,side:THREE.DoubleSide});
+  const glacier=new THREE.MeshPhysicalMaterial({color:'#ffffff',roughness:.52,clearcoat:.24,clearcoatRoughness:.46,map:seaTexture,vertexColors:true,side:THREE.DoubleSide,envMapIntensity:.62});
   glazeIce(glacier,seaClock);
   const inlet=createInlet({scene,mesh,oval,disc,m,geo});
+  const landmarks=createPolarLandmarks({world:WORLD,scene,glacier,formBerg,m,geo});
+  const wildlifeEco=createPolarWildlife({world:WORLD,scene,waterClearanceAt,waterLevel:WATER_LEVEL});
+  // Faceted glacial crystal clusters and expedition marker pennants hugging the cliff base (zero collision change).
+  const shelfDecor=createStaticBatch();
+  const pennantGeo=new THREE.ConeGeometry(.34,.72,3);
   for(const shape of WORLD.ice){
     const g=chunk(shape.z,shape.type==='rect'?shape.length/2:shape.rz);
     const inset=.43,round=shape.type==='ellipse';
@@ -313,7 +349,37 @@ export function createScene(canvas, options = {}) {
     const top=round?mesh(geo.floe,m.snow,g,shape.x,.29,shape.z,shape.rx-inset,shape.rz-inset,1):
       mesh(geo.plane,m.snow,g,shape.x,.29,shape.z,shape.width,shape.length-2*inset,1);
     top.rotation.x=-Math.PI/2;
+    if(!round&&shape.length>14){
+      const zMin=shape.z-shape.length/2+3.2,zMax=Math.min(shape.z+shape.length/2-3.2,555*zScale);
+      for(let dz=zMin;dz<=zMax;dz+=9.0*zScale){
+        const lane=laneAt(dz,WORLD);
+        for(const side of [-1,1]){
+          const edgeX=lane.x+side*(lane.halfWidth-.62);
+          const busy=(WORLD.rescues||[]).some(p=>Math.hypot(p.x-edgeX,p.z-dz)<6.5)
+            ||(WORLD.shelters||[]).some(p=>Math.hypot(p.x-edgeX,p.z-dz)<5.5)
+            ||(WORLD.signals||[]).some(p=>Math.hypot(p.x-edgeX,p.z-dz)<5.5)
+            ||(WORLD.obstacles||[]).some(p=>Math.hypot(p.x-edgeX,p.z-dz)<5.5)
+            ||Math.hypot(WORLD.goal.x-edgeX,WORLD.goal.z-dz)<14;
+          if(busy)continue;
+          const r1=rand(),r2=rand();
+          // Sparkling glacial ice crystal cluster tucked right against the cliff foot.
+          if(r1>.28){
+            const cx=edgeX+side*.15,cz=dz+(r2-.5)*2.4;
+            shelfDecor.add(geo.crystal,m.ice,cx,.36,cz,.28+r2*.22,.36+r1*.32,.26+r2*.18,.14*side,r1*5,.12*side,true);
+            shelfDecor.add(geo.crystal,m.ice,cx-side*.24,.30,cz+.28,.18+r1*.12,.22+r2*.16,.18,-.1,r2*4,.18*side);
+          }
+          // Subtle polar route marker stake on occasional corners.
+          if(r2>.74&&dz>14*zScale&&dz<540*zScale){
+            shelfDecor.add(geo.cylinder,m.navy,edgeX-side*.42,1.02,dz,.04,1.45,.04);
+            shelfDecor.add(pennantGeo,m.orange,edgeX-side*.19,1.56,dz,.42,.26,.06,0,0,-Math.PI/2);
+          }
+        }
+      }
+    }
   }
+  const decorRoot=new THREE.Group();scene.add(decorRoot);
+  shelfDecor.build(decorRoot);
+  pennantGeo.dispose();
   // Solid obstacles have the same ellipse footprint as the physics map.
   for(const o of WORLD.obstacles||[]){
     const g=chunk(o.z,o.rz+3),height=o.height??Math.max(2.4,o.rx*.7);
@@ -330,65 +396,9 @@ export function createScene(canvas, options = {}) {
   }
   const shipZ=267*zScale,shipRoot=chunk(shipZ,25),ship=new THREE.Group();
   shipRoot.add(ship);ship.position.set(-33,1,shipZ);ship.rotation.z=-.055;
-  const profile=new THREE.Shape();
-  profile.moveTo(-3.25,-13.2);
-  profile.quadraticCurveTo(-4,-12,-4,-9.3);
-  profile.lineTo(-4,7.6);
-  profile.quadraticCurveTo(-3.6,13.6,0,16.2);
-  profile.quadraticCurveTo(3.6,13.6,4,7.6);
-  profile.lineTo(4,-9.3);
-  profile.quadraticCurveTo(4,-12,3.25,-13.2);
-  profile.closePath();
-  const hull=new THREE.ExtrudeGeometry(profile,{depth:3,bevelThickness:.17,bevelSize:.14,bevelSegments:1,curveSegments:6});
-  hull.rotateX(Math.PI/2);
-  mesh(hull,m.navy,ship,0,1.35,0,1,1,1,true);
-  box(m.side,ship,0,1.49,2.3,7.35,.19,19.7,true);
-  box(m.white,ship,0,2.9,-8,5.8,3,6.2,true);
-  box(m.white,ship,0,4.78,-7.55,6.4,.95,4.5,true);
-  box(m.navy,ship,0,5.34,-7.55,6.7,.19,4.85,true);
-  for(let i=0;i<4;i++)box(m.navy,ship,-2.32+i*1.54,4.83,-5.27,1.22,.48,.055);
-  for(const side of [-1,1]){
-    box(m.navy,ship,side*3.22,4.83,-7.54,.055,.48,3.54);
-    box(m.white,ship,side*3.56,1.98,1.25,.075,.095,14.2);
-    box(m.orange,ship,side*4.12,.8,0,.07,.16,19.2);
-    for(let i=0;i<4;i++)box(m.white,ship,side*3.56,1.73,-4.5+i*4.25,.10,.52,.10);
-    mesh(geo.ring,m.orange,ship,side*2.95,3,-7.4,.38,.38,.42).rotation.y=Math.PI/2;
-  }
-  for(let i=0;i<4;i++){
-    mesh(geo.cylinder,m.side,ship,0,1.94,-2+i*3.85,1.22,.67,1.22,true);
-    mesh(geo.cylinder,m.orange,ship,0,2.31,-2+i*3.85,1.11,.17,1.11);
-    box(m.navy,ship,1.16,2.03,-2+i*3.85,1.4,.23,.29);
-  }
-  box(m.navy,ship,1.93,1.82,3.6,.27,.27,12.1);
-  box(m.orange,ship,0,6.06,-9.75,.89,1.6,.95,true);box(m.navy,ship,0,6.88,-9.75,.96,.23,1.01);
-  box(m.navy,ship,0,6.95,-6.55,.12,3.1,.12);box(m.white,ship,0,7.83,-6.55,1.78,.12,.12);
-  box(m.orange,ship,.50,8.14,-6.55,1.0,.43,.055);
-  box(m.navy,ship,0,1.65,13.65,1.45,.38,1.03);
-  box(m.oil,ship,4.12,.22,5.3,.08,1.13,1.5);
   // Source slick sits outside the game boundary; all playable oil comes from state.
   disc(m.slick,shipRoot,-33,-.06,shipZ+8,6.5,15);
-  // Orange containment boom curves alongside the source, beyond the
-  // navigable margin. The outer crew can work without crossing a swimmer.
-  const boomTube=new THREE.CylinderGeometry(1,1,1,12);
-  const boomColor=material('#fd6424',{roughness:.51});
-  const boomCount=32,boomNode=new THREE.Object3D();
-  const boom=new THREE.InstancedMesh(boomTube,boomColor,boomCount);
-  const links=new THREE.InstancedMesh(boomTube,m.navy,boomCount);
-  shipRoot.add(boom,links);
-  const path=new THREE.CatmullRomCurve3([
-    [-29.,-15.],[-20.,-18.],[-14.,-15.],[-11.5,-5.],[-13.,5.],[-17.,15.],[-22.,18.],[-31.,19.]
-  ].map(([x,z])=>new THREE.Vector3(x,-.036,z+shipZ)));
-  const vert=new THREE.Vector3(0,1,0);
-  for(let i=0;i<boomCount;i++){
-    const v=path.getPointAt(i/boomCount),w=path.getPointAt((i+1)/boomCount);
-    const heading=w.clone().sub(v);
-    boomNode.position.lerpVectors(v,w,.5);boomNode.scale.set(.27,heading.length()*.98,.27);
-    boomNode.quaternion.setFromUnitVectors(vert,heading.normalize());boomNode.updateMatrix();
-    boom.setMatrixAt(i,boomNode.matrix);
-    boomNode.position.copy(v);boomNode.scale.set(.295,.13,.295);boomNode.updateMatrix();
-    links.setMatrixAt(i,boomNode.matrix);
-  }
-  const shipLabel=label('泄漏源 · 围油作业','#ffcf98',12);shipLabel.position.set(-31,10,shipZ);shipRoot.add(shipLabel);
+  const shipLabel=label('泄漏源 · 围油作业','#ffcf98',12);shipLabel.position.set(-31,10.5,shipZ);shipRoot.add(shipLabel);
   const response=createResponse({ship,shipRoot,shipZ,worker,mesh,box,oval,m,geo});
   const shipPivot=new THREE.Vector3();
 
@@ -408,19 +418,19 @@ export function createScene(canvas, options = {}) {
   function updateFins(active,swim,sliding,moving,oil,cold,motion){
     sleeves.visible=active;
     if(!active)return;
-    const distance=.26,height=distance*Math.tan(THREE.MathUtils.degToRad(eyeCamera.fov*.5));
-    sleeves.position.z=-distance;sleeves.scale.set(height*aspect,height,.032);
+    const distance=.42,height=distance*Math.tan(THREE.MathUtils.degToRad(eyeCamera.fov*.5));
+    sleeves.position.z=-distance;sleeves.scale.set(height*aspect,height,height*.42);
     const beat=Math.sin(t*(swim?6.5:4.3))*motion;
-    const stroke=swim?.97-oil*.41:sliding?.71:.36;
-    const shiver=cold*Math.sin(t*32)*.19*motion;
+    const stroke=swim?.92-oil*.38:sliding?.66:.34;
+    const shiver=cold*Math.sin(t*32)*.16*motion;
     for(const [i,fin] of fins.entries()){
       const side=i?1:-1;
       const wing=i?player.right:player.left;
       for(let j=0;j<fin.children.length;j++)fin.children[j].geometry=wing.children[j].geometry;
-      const reach=moving?stroke*beat*(swim?1:side):beat*.15;
-      fin.position.set(side*(.91-reach*.05),-1.22+reach*.11-(swim||sliding?0:.107)+shiver,0);
-      fin.rotation.set(.12+reach*.17,side*1.6,Math.PI+side*(.71+reach*.23),'ZXY');
-      fin.scale.setScalar(.45+reach*.03);
+      const reach=moving?stroke*beat*(swim?1:side):beat*.14;
+      fin.position.set(side*(.92-reach*.045),-1.25+reach*.10-(swim||sliding?0:.10)+shiver,-.08);
+      fin.rotation.set(.16+reach*.16,side*1.46,Math.PI+side*(.72+reach*.22),'ZXY');
+      fin.scale.setScalar(.43+reach*.025);
     }
   }
   const shadow=disc(m.contact,scene,0,.32,0,1.25,.9);
@@ -431,13 +441,19 @@ export function createScene(canvas, options = {}) {
   for(const [i,[x,z]]of positions.entries()){const g=chunk(z,5),p=penguin({scale:.68,species:penguinSpecies[i%penguinSpecies.length]});p.root.position.set(x,.31,z);p.root.rotation.y=.6+rand()*4;g.add(p.root);wildlife.push(p);}
   const goal=WORLD.goal;
   const home=chunk(goal.z,25),nest=new THREE.Group();nest.position.set(goal.x,.33,goal.z);home.add(nest);
+  const homeApron=mesh(geo.plane,m.snow,home,goal.x,.288,goal.z,58,46,1);
+  homeApron.rotation.x=-Math.PI/2;homeApron.visible=false;
   disc(basic('#82a3a9',.2),nest,0,.005,0,4.4,3.48);
+  const nestBatch=createStaticBatch();
+  const pebbleMat=new THREE.MeshPhysicalMaterial({color:'#8ca6b2',roughness:.52,clearcoat:.28,clearcoatRoughness:.38,envMapIntensity:1.05});
+  const pebbleDark=new THREE.MeshPhysicalMaterial({color:'#54829c',roughness:.44,clearcoat:.36,clearcoatRoughness:.30,envMapIntensity:1.15});
   for(let i=0;i<24;i++){
     const angle=i*Math.PI/12,spacing=.95+Math.sin(i*2.42)*.08;
-    const pebble=oval(i%5===0?m.side:m.rock,nest,Math.cos(angle)*4.5*spacing,.085,Math.sin(angle)*3.6*spacing,
-      .45+(i%4)*.065,.12+(i%3)*.055,.29+(i%5)*.038);
-    pebble.rotation.y=angle+Math.sin(i*1.51);
+    nestBatch.add(geo.sphere,i%4===0?pebbleDark:i%5===2?m.rock:pebbleMat,
+      Math.cos(angle)*4.5*spacing,.085,Math.sin(angle)*3.6*spacing,
+      .45+(i%4)*.065,.12+(i%3)*.055,.29+(i%5)*.038,0,angle+Math.sin(i*1.51),0,true);
   }
+  nestBatch.build(nest);
   const adultSpot=new THREE.Vector3(goal.x-1.65,.31,goal.z-.7);
   const chicks=[penguin({chick:true,scale:.72,quality:'medium'}),penguin({chick:true,scale:.61,quality:'medium'})];
   const chickSpots=[new THREE.Vector3(goal.x+1.33,.31,goal.z-1.32),new THREE.Vector3(goal.x+2.03,.31,goal.z+1.25)];
@@ -497,19 +513,16 @@ export function createScene(canvas, options = {}) {
       if(!oilMeshes[index]){
         const group=new THREE.Group();scene.add(group);
         const surface=disc(m.waterSlick,group,0,0,0,1,1);
-        const rim=mesh(geo.slickRim,m.slickRim,group,0,.012,0);
-        const sign=label('油污','#f5d0e0',2.9);sign.position.y=1.5;group.add(sign);
-        oilMeshes[index]={group,surface,rim,sign};
+        const sign=label('油污','#f5d0e0',2.7,18);sign.position.y=1.18;group.add(sign);
+        oilMeshes[index]={group,surface,sign};
       }
-      const {group,surface,rim,sign}=oilMeshes[index];
+      const {group,surface,sign}=oilMeshes[index];
       const distance=Math.abs(patch.z-viewZ);
       group.visible=distance<90;
       if(!group.visible)return;
       group.position.set(patch.x,WATER_LEVEL+.026,patch.z);
-      surface.scale.set(patch.rx,patch.rz,1);
-      rim.visible=firstPerson;
-      rim.scale.set(patch.rx,1,patch.rz);
-      sign.visible=firstPerson&&distance>3&&distance<26&&waterClearanceAt(patch.x,patch.z,WORLD);
+      surface.scale.set(patch.rx*1.06,patch.rz*1.06,1);
+      sign.visible=firstPerson&&distance>2.8&&distance<17&&waterClearanceAt(patch.x,patch.z,WORLD);
     });
     for(let index=patches.length;index<oilMeshes.length;index++)oilMeshes[index].group.visible=false;
   }
@@ -557,54 +570,58 @@ export function createScene(canvas, options = {}) {
     };
   }
   const dryPlayer=rescueTowel(player.torso);
+  const campTurbines=[];
   function makeRescue(r){
     const g=chunk(r.z,8);g.position.set(r.x,.3,r.z);
-    const hut=new THREE.Group();g.add(hut);
-    const side=campSide(r),padX=-side*2.2;
-    hut.position.x=side*1.8;
-    box(m.navy,hut,0,.16,0,3.5,.26,3.15,true);
-    box(m.orange,hut,0,1.04,0,3.12,1.68,2.8,true);
-    for(const side of [-1,1]){
-      const roof=box(m.white,hut,side*.79,2.06,0,1.92,.14,3.25,true);roof.rotation.z=-side*.48;
-      box(m.navy,hut,side*1.57,1.24,-.22,.05,.55,1.16);
-      box(m.ice,hut,side*1.60,1.24,-.22,.04,.41,.92);
-      box(m.white,hut,side*1.59,1.24,-.22,.05,.045,1.16);
-    }
-    box(m.navy,hut,0,.94,-1.43,1.02,1.48,.06);box(m.side,hut,.32,.89,-1.48,.06,.15,.06);
-    box(m.ice,hut,0,1.28,-1.47,.65,.35,.025);
-    box(m.navy,hut,0,.18,-1.65,1.25,.22,.5);
-    box(m.side,hut,0,.08,-1.93,1.25,.12,.34);
-    box(m.white,hut,0,1.25,1.43,1.13,.22,.04);box(m.white,hut,0,1.25,1.44,.22,.83,.04);
-    box(m.navy,hut,-1.06,2.72,.57,.08,1.1,.08);
-    box(m.orange,hut,-.73,3.12,.57,.70,.3,.04);
-    const supplies=new THREE.Group();supplies.position.set(side*2.12,0,1.58);g.add(supplies);
-    box(m.navy,supplies,0,.33,0,1.09,.62,.78,true);
-    box(m.side,supplies,0,.65,0,1.12,.12,.81);
-    for(const latch of [-1,1]){
-      box(m.white,supplies,latch*.28,.58,-.405,.10,.17,.035);
-      box(m.navy,supplies,latch*.18,.755,0,.09,.14,.10);
-    }
-    box(m.navy,supplies,0,.815,0,.4,.065,.10);
-    const sign=label(WORLD.mode==='booth'?'救援营地 · 互动':'专业救援 · R','#ffd6a0',8);sign.position.set(0,4.8,0);g.add(sign);
-    const used=label('物资已使用','#c2d8d6',8);used.position.copy(sign.position);used.visible=false;g.add(used);
-    const staff=[worker(g,padX-side*1.56,-.24,padX,.2),worker(g,padX+side*1.62,.02,padX,.2,true)];
+    const layout=campLayout(r,WORLD),side=layout.side;
+    const hx=layout.hut.x-r.x,hz=layout.hut.z-r.z;
+    const padX=layout.pad.x-r.x,padZ=layout.pad.z-r.z;
+    const {staticMesh,rotor}=buildRescueStation({hx,hz,padX,padZ,side});
+    g.add(staticMesh,rotor);
+    campTurbines.push(rotor);
+    const sign=label(WORLD.mode==='booth'?'救援营地 · 互动':'专业救援 · R','#ffd6a0',7.6,25);sign.position.set(hx,4.65,hz);g.add(sign);
+    const used=label('物资已使用','#c2d8d6',7.6,25);used.position.copy(sign.position);used.visible=false;g.add(used);
+    const staff=[worker(g,padX-side*1.32,padZ-.35,padX,padZ),worker(g,padX+side*1.36,padZ-.12,padX,padZ,true)];
     for(const actor of staff)actor.root.scale.setScalar(1.25);
-    for(const side of [-1,1])box(m.navy,g,padX+side*.68,.19,.20,.14,.38,1.20);
-    box(m.side,g,padX,.39,.2,1.87,.20,1.5);
-    box(m.white,g,padX,.49,.2,1.69,.08,1.32);
-    box(m.orange,g,padX,.535,.65,1.67,.022,.31);
-    box(m.white,g,padX,.36,1.57,.81,.69,.71);
-    box(m.navy,g,padX,.68,1.57,.85,.08,.74);
-    const halo=disc(m.warm,g,padX,.015,.2,2.1,2.1);
-    g.userData={sign,used,staff,halo,hut};return g;
+    const halo=disc(m.warm,g,padX,.015,padZ,2.0,2.0);
+    g.userData={sign,used,staff,halo,layout};return g;
   }
-  function makeShelter(s){
+  const icicleMat=createKitMaterial({clearcoat:.95,clearcoatRoughness:.08,envMapIntensity:1.55,key:'polar-icicle-v3',microGrain:.01});
+  function makeShelter(s,index){
     const g=chunk(s.z,7);g.position.set(s.x,.3,s.z);
-    // Keep the windbreak beside the route so the eye camera can pass the rest area.
-    const lane=laneAt(s.z,WORLD),side=s.x>=lane.x?1:-1;
-    for(let i=0;i<3;i++)mesh(geo.rock,m.ice,g,side*(2.85+i*.42),1.1,1.3+i*1.3,1.25,2.4,1.05,true);
-    disc(m.safe,g,0,.015,0,3.4,2.6);const sign=label('背风处 · 休息','#d0f4e3',8);sign.position.set(0,5.3,1.5);
-    sign.visible=!(WORLD.signals||[]).some(friend=>Math.hypot(friend.x-s.x,friend.z-s.z)<8);g.add(sign);return g;
+    const rock=shelterRock(s,WORLD,index);
+    const rx0=rock.x-s.x,rz0=rock.z-s.z;
+    const berg=formBerg(g,glacier,rx0,rz0,rock.rx,rock.rz,rock.height,s.z*2.91+index);
+    berg.position.y=-.08;
+    // Natural clustered crystalline icicles hanging snugly beneath the snow overhang + basal glacial shards (strictly inside rock footprint)
+    const ik=createMeshKit();
+    const clusters=[-2.35,-1.58,-.82,.15,1.25];
+    for(let c=0;c<clusters.length;c++){
+      for(let k=0;k<4;k++){
+        const a=clusters[c]+(k-1.5)*.14;
+        const dist=.74+.035*Math.sin(c*3.1+k*1.7);
+        const ix=rx0+Math.cos(a)*rock.rx*dist,iz=rz0+Math.sin(a)*rock.rz*dist;
+        const topY=rock.height*(.74+.04*Math.cos(k*2.1));
+        const len=rock.height*(.20+.22*Math.abs(Math.sin(c*2.7+k*1.9+index)));
+        const rTop=.048+.022*(k%2);
+        ik.rod([ix,topY,iz],[ix,Math.max(.12,topY-len),iz],rTop,.007,k%2?'#a2e8fb':'#d8f8ff',6,[.08,.12,0]);
+      }
+    }
+    // Sculpted ice crystal spurs nestled cleanly against the shelter rock base
+    for(let i=0;i<5;i++){
+      const a=-Math.PI*.88+(i/4)*Math.PI*1.15;
+      const bx=rx0+Math.cos(a)*rock.rx*.82,bz=rz0+Math.sin(a)*rock.rz*.82;
+      const tx=bx+Math.cos(a)*.14,tz=bz+Math.sin(a)*.14;
+      ik.rod([bx,0,bz],[tx,.36+.22*(i%3),tz],.15,.035,'#7fdaf2',6,[.12,.10,0]);
+    }
+    const icicles=new THREE.Mesh(ik.build(),icicleMat);
+    icicles.castShadow=true;
+    g.add(icicles);
+    disc(m.safe,g,0,.015,0,3.4,2.6);
+    const sign=label('背风处 · 休息','#d0f4e3',7.2,20);
+    sign.position.set(rx0,index===0?3.45:4.3,rz0);
+    sign.visible=index>0&&!(WORLD.signals||[]).some(friend=>Math.hypot(friend.x-s.x,friend.z-s.z)<8);
+    g.add(sign);return g;
   }
   function makeSignal(s){
     const g=chunk(s.z,10);g.position.set(s.x,.3,s.z);
@@ -724,10 +741,46 @@ export function createScene(canvas, options = {}) {
       varying float strength;
       void main(){
         gl_FragColor=vec4(.95,.99,1.,(1.-smoothstep(.06,1.,dot(spot,spot)))*strength);
-        #include <colorspace_fragment>
       }`
   }));
   snow.frustumCulled=false;scene.add(snow);
+  // Subtle polar diamond-dust motes drifting through crisp sunlit air (1 draw call).
+  const dustCount=420,dustGeo=new THREE.InstancedBufferGeometry().copy(geo.plane);
+  const dustSeeds=new Float32Array(dustCount*4);
+  for(let i=0;i<dustSeeds.length;i++)dustSeeds[i]=rand();
+  dustGeo.setAttribute('mote',new THREE.InstancedBufferAttribute(dustSeeds,4));
+  const dustUniforms={clock:{value:0},tint:{value:new THREE.Color('#fff9ee')}};
+  const ambientDust=new THREE.Mesh(dustGeo,new THREE.ShaderMaterial({
+    uniforms:dustUniforms,transparent:true,depthWrite:false,side:THREE.DoubleSide,blending:THREE.AdditiveBlending,
+    vertexShader:`
+      attribute vec4 mote;
+      uniform float clock;
+      varying vec2 uvM;
+      varying float glow;
+      void main(){
+        vec3 center=modelMatrix[3].xyz;
+        float x=mod(mote.x*34.+clock*(.22+.32*mote.w)+sin(clock*.6+mote.y*19.)*.8-center.x+17.,34.)-17.;
+        float z=mod(mote.z*42.+cos(clock*.4+mote.x*17.)*.7-center.z+21.,42.)-21.;
+        float y=.45+mod(mote.y*9.5-clock*(.14+.22*mote.w),9.5);
+        vec4 eye=viewMatrix*vec4(x+center.x,y,z+center.z,1.);
+        float sz=(.026+.042*mote.w)*(.75+.25*sin(clock*3.6+mote.x*41.));
+        eye.xy+=position.xy*sz;
+        uvM=position.xy*2.;
+        float twinkle=.45+.55*pow(max(0.,sin(clock*(2.1+mote.w*2.4)+mote.y*63.)),4.);
+        glow=smoothstep(1.2,4.5,-eye.z)*(1.-smoothstep(13.,24.,max(abs(x),abs(z))))*twinkle*.38;
+        gl_Position=projectionMatrix*eye;
+      }`,
+    fragmentShader:`
+      uniform vec3 tint;
+      varying vec2 uvM;
+      varying float glow;
+      void main(){
+        float a=exp(-dot(uvM,uvM)*4.2)*glow;
+        if(a<.01)discard;
+        gl_FragColor=vec4(tint,a);
+      }`
+  }));
+  ambientDust.frustumCulled=false;scene.add(ambientDust);
   const currentArrows=[];
   for(let i=0;i<3;i++){
     const g=new THREE.Group();scene.add(g);box(m.foam,g,0,0,0,.13,.03,1.6);
@@ -742,10 +795,11 @@ export function createScene(canvas, options = {}) {
   const waterColors=['#0f98ad','#088491','#0b5b80','#2d7097','#365986'];
   function setOptions(next={}){
     Object.assign(settings,next);if(!['high','medium','low'].includes(settings.quality))settings.quality='medium';
-    renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,settings.quality==='high'?1.85:settings.quality==='low'?1:1.4));
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio||1,settings.quality==='high'?2:settings.quality==='low'?1:1.5));
     renderer.shadowMap.enabled=settings.quality!=='low';
     player.setQuality(settings.quality);
     snowGeo.instanceCount=settings.quality==='low'?420:settings.quality==='medium'?900:snowCount;
+    dustGeo.instanceCount=settings.quality==='low'?120:settings.quality==='medium'?260:dustCount;
     resize();
   }
   function resize(){
@@ -787,13 +841,13 @@ export function createScene(canvas, options = {}) {
   function resizeSceneLabels(firstPerson){
     if(!firstPerson&&!lastFirstPerson)return;
     const viewWidth=2*Math.tan(THREE.MathUtils.degToRad(eyeCamera.fov*.5))*eyeCamera.aspect;
-    for(const {sprite,width} of sceneLabels){
+    for(const {sprite,width,maxDepth=30} of sceneLabels){
       let visibleWidth=width;
       if(firstPerson){
         if(!sprite.visible||sprite.parent?.visible===false)continue;
         sprite.getWorldPosition(labelPosition).sub(eyeCamera.position);
         const depth=labelPosition.dot(eyeDirection);
-        if(depth<1.6||depth>30){
+        if(depth<1.6||depth>maxDepth){
           sprite.layers.disable(0);
           continue;
         }
@@ -885,10 +939,13 @@ export function createScene(canvas, options = {}) {
     target.lerpVectors(homeOpeningTarget,target,opening);
     desired.set(goal.x+lerp(5.5,8,reunion),lerp(4.2,3.6,reunion),goal.z+lerp(-12,-9,reunion));
     desired.y+=light*.3;
+    const sceneHeight=lerp(Math.max(3.95,3.86/aspect),Math.max(3.58,(4.28-.4*smooth(aspect,.55,1.3))/aspect),reunion);
+    const finalHeight=lerp(homeOpeningHeight,sceneHeight,opening)+.35*light;
+    // Keep wide-screen orthographic home camera above the snow surface so its bottom edge never slices below the ice into the water strip.
+    if(aspect>=1)desired.y=Math.max(desired.y,finalHeight+.52);
     camera.position.lerpVectors(homeOpeningPosition,desired,opening);
     camera.lookAt(target);
-    const sceneHeight=lerp(Math.max(3.95,3.86/aspect),Math.max(3.58,(4.28-.4*smooth(aspect,.55,1.3))/aspect),reunion);
-    applyViewHeight(lerp(homeOpeningHeight,sceneHeight,opening)+.35*light);
+    applyViewHeight(finalHeight);
   }
   let reunion;
   function render(state,delta=.016){
@@ -898,13 +955,12 @@ export function createScene(canvas, options = {}) {
     const firstPerson=(state.view==='first'||treatingPlayer)&&!preview&&!won;
     if(animating)t+=dt;
     wonTime=won?(Number.isFinite(state.homeFeedingTime)?state.homeFeedingTime:wonTime+(animating?dt:0)):0;
-    // The tenth fish has reached the second chick at 6.20 s. Cut on its swallow.
-    if(won&&state.familyEnding){
-      // Prepare during the approach so no geometry is built on the close-up cut.
-      if(!reunion)reunion=createReunion(penguin);
+    // Prewarm the sunrise reunion scene before the player reaches the nest to avoid a frame hitch on finish.
+    if(!reunion&&((won&&state.familyEnding)||(WORLD.mode==='booth'&&!preview&&state.stage>=3))){
+      reunion=createReunion(penguin);
     }
     if(won&&state.familyEnding&&wonTime>=6.26){
-      reunion.draw(renderer,state,wonTime,aspect,settings.quality);
+      reunion.draw(renderer,state,wonTime,aspect,settings.quality,postFX);
       firstFrame=true;
       return;
     }
@@ -930,7 +986,7 @@ export function createScene(canvas, options = {}) {
     const treatmentProgress=treatingPlayer?1-state.treatment.remaining/state.treatment.duration:0;
     const drying=smooth(treatmentProgress,.53,.77)*(1-smooth(treatmentProgress,.91,1));
     dryPlayer(drying);
-    if(treatingPlayer){const camp=state.rescues[state.treatment.campIndex];if(camp)player.root.position.set(camp.x-campSide(camp)*2.2,.84,camp.z+.2);}
+    if(treatingPlayer){const camp=state.rescues[state.treatment.campIndex];if(camp){const {pad}=campLayout(camp,WORLD);player.root.position.set(pad.x,.84,pad.z);}}
     if(won){
       player.root.position.lerp(adultSpot,smooth(wonTime,0,HOME_APPROACH));
     }
@@ -1024,12 +1080,11 @@ export function createScene(canvas, options = {}) {
       if(!rescueMeshes[i])rescueMeshes[i]=makeRescue(r);
       const d=rescueMeshes[i].userData,treating=state.treatment?.campIndex===i;
       d.sign.visible=!r.used&&!treating;d.used.visible=r.used&&!treating;d.halo.visible=!r.used||treating;
+      d.sign.position.y=d.used.position.y=firstPerson?4.45:5.0;
       d.staff.forEach((actor,index)=>actor.pose({kind:treating?'treat':'idle',time:t,motion,phase:index*1.8,
         bend:smooth(treatmentProgress,0,.16)*(1-smooth(treatmentProgress,.91,1)),wrap:treating?drying:0}));
-      const insideHut=Math.abs(x-r.x-d.hut.position.x)<1.84&&Math.abs(z-r.z)<1.71;
-      d.hut.visible=!firstPerson||!insideHut;
     });
-    (state.shelters||[]).forEach((s,i)=>{if(!shelterMeshes[i])shelterMeshes[i]=makeShelter(s);});
+    (state.shelters||[]).forEach((s,i)=>{if(!shelterMeshes[i])shelterMeshes[i]=makeShelter(s,i);});
     (state.signals||[]).forEach((s,i)=>{
       if(!signalMeshes[i])signalMeshes[i]=makeSignal(s);const d=signalMeshes[i].userData;
       const progress=s.reported?(s.careProgress??1):0,working=s.reported&&progress<1;
@@ -1055,11 +1110,15 @@ export function createScene(canvas, options = {}) {
       d.cleaning.visible=working&&!arriving;d.cleaning.scale.setScalar(1+Math.sin(t*5)*.12*motion);
     });
     for(const {g,z:cz,span}of roots)g.visible=!preview&&Math.abs(cz-viewZ)<span+(settings.quality==='low'?68:90);
-    // At the nest the camera drops close to the ground. Limit its depth to
-    // the headland, keeping remote ice cliffs out of the family portrait.
-    const far=won?lerp(230,28,smooth(wonTime,.66,1.52)):230;
+    // At the nest the camera drops close to the ground. Extend the snow apron while keeping remote cliffs out.
+    homeApron.visible=won;
+    const far=won?lerp(230,34,smooth(wonTime,.66,1.52)):230;
     if(camera.far!==far){camera.far=far;camera.updateProjectionMatrix();}
     inlet(preview,PREVIEW_Z,t,motion);
+    decorRoot.visible=!preview;
+    landmarks.update(preview,viewZ,t,motion);
+    wildlifeEco.update(preview,viewZ,t,motion);
+    for(const rotor of campTurbines)rotor.rotation.z-=dt*(2.6+4.2*(state.wind||0))*motion;
     flock(preview||(firstPerson&&state.stage!==4),t*motion,preview,preview?PREVIEW_Z:viewZ);
     shipLabel.visible=!preview&&!treatingPlayer;
     if(preview){
@@ -1087,8 +1146,8 @@ export function createScene(canvas, options = {}) {
     const haze=squall*(firstPerson?1:.24);
     scene.fog.near=65-55*haze;
     scene.fog.far=145-92*haze;
-    sun.intensity=3.1-1.64*squall;
-    hemisphere.intensity=2.15-.33*squall;
+    sun.intensity=3.05-1.55*squall;
+    hemisphere.intensity=1.18-.22*squall;
     const stage=preview?0:Math.max(0,Math.min(4,state.stage||0));targetColor.set(skyColors[stage]);
     if(won){targetColor.lerp(homeLight,.25*smooth(wonTime,0,HOME_CELEBRATION_START));scene.background.copy(targetColor);}
     else scene.background.lerp(targetColor,Math.min(1,dt*1.2));
@@ -1134,28 +1193,56 @@ export function createScene(canvas, options = {}) {
     resizeSceneLabels(firstPerson);
     if(treatingPlayer)for(const {sprite} of sceneLabels)sprite.layers.disable(0);
     sun.position.set(player.root.position.x-25,55,player.root.position.z-35);sun.target.position.copy(player.root.position);
+    rimLight.position.set(player.root.position.x+28,22,player.root.position.z+34);rimLight.target.position.copy(player.root.position);
     sun.color.copy(daylight).lerp(homeLight,won?.65*smooth(wonTime,0,HOME_CELEBRATION_START):0);
     firstFrame=false;previousZ=z;lastPreview=preview;lastFirstPerson=firstPerson;lastWon=won;
     const storm=late&&!won?.53+.35*wind:0;
+    scene.environmentIntensity=THREE.MathUtils.lerp(.62-.24*storm,.30,aurora);
+    rimLight.intensity=THREE.MathUtils.lerp(.48-.26*storm,.75,aurora);
+    ambientDust.visible=!settings.reducedMotion&&(preview||(firstPerson&&!snow.visible)||aurora>.05);
+    if(ambientDust.visible){
+      ambientDust.position.set(preview?0:x,0,preview?PREVIEW_Z:z);
+      dustUniforms.clock.value=won?wonTime:t;
+      dustUniforms.tint.value.set(aurora>.2?'#9effe4':'#fff9ee');
+    }
     range(preview||firstPerson&&!won,preview?PREVIEW_Z:viewZ,storm);
     sky(firstPerson||preview||won,(won?wonTime:t)*motion,aurora,scene.background,aspect,preview?-.12:state.viewPitch||0,storm);
     seaClock.value=(won?wonTime:t)*motion;
-    renderer.render(scene,preview?titleCamera:firstPerson?eyeCamera:camera);
+    if(seaClock.oilView)seaClock.oilView.value=firstPerson?1:0;
+    if(seaClock.weather)seaClock.weather.value=storm;
+    const activeCam=preview?titleCamera:firstPerson?eyeCamera:camera;
+    postFX.render(scene,activeCam,{
+      bloom:THREE.MathUtils.lerp(.32-.08*storm,.56,aurora)*(settings.quality==='low'?.65:1),
+      threshold:THREE.MathUtils.lerp(.90,.74,aurora),
+      exposure:THREE.MathUtils.lerp(1.03-.04*storm,1.08,aurora),
+      warmth:won?.18:preview?.08:.05,
+      vignette:preview?.12:THREE.MathUtils.lerp(.15+.08*storm,.22,aurora),
+    });
   }
   function dispose(){
     const disposed=new Set();
     function release(resource){if(resource&&!disposed.has(resource)){resource.dispose();disposed.add(resource);}}
     function releaseMaterial(mat){release(mat?.map);release(mat);}
     reunion?.dispose(release);
+    landmarks.dispose(release);
+    wildlifeEco.dispose(release);
+    animateHazards.dispose?.(release);
+    fieldWorkers.dispose?.(release);
+    release(icicleMat);
     scene.traverse(o=>{
       release(o.geometry);
       if(Array.isArray(o.material))o.material.forEach(releaseMaterial);else releaseMaterial(o.material);
     });
+    for(const entry of labelCache.values())releaseMaterial(entry.material);
+    labelCache.clear();
     for(const g of Object.values(geo))release(g);
     for(const mat of Object.values(m))releaseMaterial(mat);
-    release(imprint);spray.dispose();boom.dispose();links.dispose();
+    release(seaTexture);release(snowTexture);release(snowBump);release(imprint);
+    polarEnv?.dispose();postFX.dispose();
+    spray.dispose();
     penguins.dispose(disposed);sun.shadow.map?.dispose();renderer.dispose();
   }
-  const getStats=()=>({draws:renderer.info.render.calls,triangles:renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures,quality:settings.quality,visibleChunks:roots.filter(c=>c.g.visible).length,totalChunks:roots.length});
-  return {render,resize,setOptions,setLanguage,getStats,dispose};
+  const getStats=()=>({draws:postFX.stats.draws||renderer.info.render.calls,triangles:postFX.stats.triangles||renderer.info.render.triangles,geometries:renderer.info.memory.geometries,textures:renderer.info.memory.textures,quality:settings.quality,visibleChunks:roots.filter(c=>c.g.visible).length,totalChunks:roots.length});
+  const getSharedContext=()=>({renderer,postFX,polarEnv,penguins,canvas});
+  return {render,resize,setOptions,setLanguage,getStats,getSharedContext,dispose};
 }

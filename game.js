@@ -1,15 +1,22 @@
-import {createScene,HOME_FEEDING_MS,HOME_CELEBRATION_START,homeFeedingProgress} from './scene.js?v=3.1.0';
-import {createRun,earnedReunion,step,eat,rescue,interact,scoreRun,serializeRun,restoreRun,DIFFICULTIES,SPECIES_RULESET} from './rules.js?v=3.1.0';
-import {WORLD,getWorld,laneAt,terrainAt} from './world.js';
-import {insideHazard} from './hazards.js';
-import {createProfile,ACHIEVEMENTS} from './profile.js?v=3.1.0';
-import {createAudio} from './audio.js?v=3.1.0';
-import {tr,getLanguage,setLanguage,initLanguage,applyLanguage,GAME_LANGUAGES} from './i18n.js?v=3.1.0';
-import {createBooth} from './booth.js?v=3.1.0';
+import {createScene,HOME_FEEDING_MS,HOME_CELEBRATION_START,homeFeedingProgress} from './scene.js?v=4.0.0-release';
+import {createRun,earnedReunion,step,eat,rescue,interact,scoreRun,serializeRun,restoreRun,DIFFICULTIES,SPECIES_RULESET} from './rules.js?v=4.0.0-release';
+import {WORLD,getWorld,laneAt,terrainAt} from './world.js?v=4.0.0-release';
+import {insideHazard} from './hazards.js?v=4.0.0-release';
+import {createProfile,ACHIEVEMENTS} from './profile.js?v=4.0.0-release';
+import {createAudio} from './audio.js?v=4.0.0-release';
+import {tr,getLanguage,setLanguage,initLanguage,applyLanguage,GAME_LANGUAGES} from './i18n.js?v=4.0.0-release';
+import {createBooth} from './booth.js?v=4.0.0-release';
 import {
  screenToWorld,worldToScreenAxes,viewToWorld,worldToViewAxes,
  FIRST_PERSON_PITCH,wrapViewYaw,clampViewPitch,
-} from './controls.js';
+} from './controls.js?v=4.0.0-release';
+import {
+ createRaceMatch,createRaceTutorialMatch,stepRaceMatch,advanceRoom,buyShopCard,castHandCard,triggerUlt,triggerGear,triggerRescue,sendTacticSignal,
+} from './race-sim.js?v=4.0.0-release';
+import {createReplayRecorder,createReplayPlayer,REPLAY_FIXED_DT} from './race-replay.js?v=4.0.0-release';
+import {createRaceScene} from './race-scene.js?v=4.0.0-release';
+import {createRaceUI} from './race-ui.js?v=4.0.0-release';
+import {createRaceAudio} from './race-audio.js?v=4.0.0-release';
 
 const cache=new Map();
 const $=id=>{if(!cache.has(id))cache.set(id,document.getElementById(id));return cache.get(id);};
@@ -93,7 +100,7 @@ function refreshMenu(){
  $('planet').hidden=globalThis.location?.protocol==='file:';
  const saved=boothMode?null:safeRestore(profile.getCheckpoint());$('continue').classList.toggle('hidden',!saved);
  if(saved){const chapter=WORLD.chapters[saved.stage];$('continue').innerHTML='';const label=document.createElement('span');label.textContent=tr(`继续 · ${chapter.title}`);const arrow=document.createElement('span');arrow.textContent='↗';$('continue').append(label,arrow);}
- text('save-note',profile.available?'本机自动保存 · 2.0':'此浏览器无法保存 · 当前页面仍可完整游玩');
+ text('save-note',profile.available?'本机自动保存 · 4.0':'此浏览器无法保存 · 当前页面仍可完整游玩');
  if(boothMode){text('save-note','每位玩家重新开始 · 今日成绩保存在本机');text('booth-banner',`摊位体验 · ${DIFFICULTIES[difficulty].label}难度 · ${booth.data.settings.duration} 秒`);}
  text('show-board',boothMode?'今日排行榜':'旅程记录');
  document.querySelectorAll('[data-difficulty]').forEach(b=>{const selected=b.dataset.difficulty===difficulty;b.classList.toggle('selected',selected);b.setAttribute('aria-pressed',String(selected));});
@@ -193,7 +200,11 @@ function updateHud(){
  $('temperature-stat').dataset.level=temperatureLevel;
  text('temperature-state',temperatureLevel==='critical'?'过低':temperatureLevel==='low'?'偏低':'');
  text('insulation',Math.round(state.insulation)+'%');text('food',state.food);text('capacity',state.maxFood);text('required-food',state.requiredFood);text('time',formatTime(state.time));
- text('terrain',state.terrain==='water'?'海水 · 游泳':state.slide?'冰面 · 滑行':'冰面 · 行走');text('distance',Math.round(Math.max(0,WORLD.goal.z-state.z))+' m');
+ text('terrain',state.terrain==='water'?'海水 · 游泳':state.slide?'冰面 · 滑行':'冰面 · 行走');const remainingMeters=Math.round(Math.max(0,WORLD.goal.z-state.z))+' m';text('distance',remainingMeters);text('compass-distance',remainingMeters);
+ const goalVec=relativeToView(WORLD.goal.x-state.x,WORLD.goal.z-state.z);
+ const octant=Math.round(Math.atan2(goalVec.x,goalVec.y)/(Math.PI/4));
+ text('compass-dir',['↑','↗','→','↘','↓','↙','←','↖'][(octant+8)%8]);
+ $('food').closest?.('.food-stat')?.classList.toggle('goal-met',state.food>=state.requiredFood);
  $('route-progress').style.width=`${Math.min(100,state.z/WORLD.goal.z*100)}%`;
  $('eat').disabled=state.food===0||state.energy>=99||!!state.treatment;
  $('rescue').disabled=!!state.treatment||!state.rescues.some(r=>!r.used&&Math.hypot(r.x-state.x,r.z-state.z)<5);
@@ -255,7 +266,9 @@ function updateContextHint(touchLayout){
  else if(firstPerson()&&(state.oilWarning||state.oilPatches.some(hazardAhead))){hint='油污在前方';kind='caution';}
  else if(state.nets.some(item=>insideHazard(state.x,state.z,item,3.8))){hint='浮标下有渔网 · 从网边游过';kind='caution';}
  else if(state.windWarning||state.wind>.55){hint='阵风 · 到岩石后避风';kind='caution';}
+ else if(state.inPlastic){hint='塑料缠慢了游速 · 绕开或留意鱼群';kind='caution';}
  else if(state.plastics.some(item=>insideHazard(state.x,state.z,item,1.5)))hint='塑料漂过来了 · 看鱼群往哪游';
+ else if(state.z>=440*(activeWorld().zScale||1)&&state.stage<4&&state.food<state.requiredFood){hint=`快到雪脊了 · 还缺 ${state.requiredFood-state.food} 条鱼，前面将没有水域`;kind='caution';}
  else if(!$('signal').disabled)hint=touchLayout?'靠近同伴 · 点求助报告位置':boothMode?'受困企鹅就在附近，按 R 互动求助。':'发现受困企鹅 · 按 F 向专业救援队报告位置';
  else if(state.inShelter)hint='背风处 · 停下休息，恢复体温与体力';
  else if(!$('rescue').disabled)hint=touchLayout?'已到营地，点清理按钮接受照护。':'靠近救援站 · 按 R 接受清理与保暖';
@@ -469,7 +482,7 @@ addEventListener('pointerdown',markActivity);addEventListener('focus',markActivi
 function changeLanguage(value){
  setLanguage(value);profile.saveSettings({language:getLanguage()});applyLanguage();applySettings();scene?.setLanguage?.(getLanguage());refreshMenu();
  updateEntryParam('lang',getLanguage());
- if(mode!=='intro'){updateHud();text('autosave',profile.available?'已保存到本机':'当前浏览器无法保存');}if(lastToast)text('toast',lastToast);
+ if(mode!=='intro'){updateHud();if(!boothMode)text('autosave',profile.available?'已保存到本机':'当前浏览器无法保存');}if(lastToast)text('toast',lastToast);
  if(paused)text('pause-copy',boothMode?'已暂停。工作人员可以继续这局，或返回开始页。':profile.available?'旅程已暂停并保存，体温和体力不会流失。':'旅程已暂停。此浏览器暂不能保存，关闭页面会失去进度。');
  if(resultView&&mode==='result'){renderResult(resultView.result,resultView.recorded);if(state.won&&resultElapsed!==null)updateFeedingCount();}
  if($('board-dialog').open){const selected=document.querySelector('[data-board][aria-pressed="true"]');showBoard(selected?.dataset.board||difficulty);}
@@ -516,7 +529,213 @@ $('pause-dialog').addEventListener('cancel',e=>{e.preventDefault();resume();});$
 $('slide').addEventListener('pointerdown',e=>{e.preventDefault();slideHeld=true;$('slide').setPointerCapture(e.pointerId);});for(const ev of ['pointerup','pointercancel','lostpointercapture'])$('slide').addEventListener(ev,()=>slideHeld=false);
 document.querySelectorAll('[data-move]').forEach(b=>{b.addEventListener('pointerdown',e=>{e.preventDefault();touch.add(b.dataset.move);b.setPointerCapture(e.pointerId);});for(const ev of ['pointerup','pointercancel','lostpointercapture'])b.addEventListener(ev,()=>touch.delete(b.dataset.move));});
 const viewSurface=$('world');
+// --- 3v3 Polar Boss Race + 6-Perspective Global Replay Integration (strictly isolated from normal/booth single-player) ---
+let raceSim=null,raceScene=null,raceUI=null,raceAudio=(typeof createRaceAudio==='function'?createRaceAudio():null);
+let raceFireHeld=false,raceResultShown=false,racePaused=false,raceTutLaunchAfter=false,lastRaceLoadout=null,raceRecorder=null,raceReplayPlayer=null,raceTick=0,raceFixedAcc=0;
+let roomSession=null;
+function exitRaceToMenu(){
+ if(roomSession){roomSession=null;raceUI?.leaveRoom?.();}
+ raceFireHeld=false;raceResultShown=false;racePaused=false;raceRecorder=null;raceReplayPlayer=null;raceTick=0;raceFixedAcc=0;
+ raceAudio?.stop();
+ if(raceScene){raceScene.dispose();raceScene=null;}
+ raceSim=null;
+ raceUI?.hideHud();raceUI?.closeDialogs();
+ document.body.classList.remove('racing');
+ if(mode==='race'||mode==='race_replay'){
+  mode='intro';paused=false;
+  document.body.classList.remove('playing');
+  $('intro').classList.remove('hidden');$('scene-caption').classList.remove('hidden');
+  refreshMenu();
+ }
+}
+function toggleRacePause(next){
+ if(mode!=='race'||!raceSim||raceResultShown)return;
+ racePaused=typeof next==='boolean'?next:!racePaused;
+ if(racePaused){
+  if(roomSession)raceUI.netClient.sendInput({},true);
+  raceFireHeld=false;clearInput();
+  raceAudio?.stop();
+  raceUI?.openPauseModal();
+ }else{
+  raceUI?.closePauseModal();
+  last=performance.now();
+  raceAudio?.setSettings(settings.sound,settings.volume);
+  raceAudio?.start();
+ }
+}
+function handleRaceAction(kind,arg=null){
+ if(mode!=='race'||!raceSim)return;
+ if(racePaused||raceResultShown)return;
+ if(roomSession){
+  const action=kind==='buy'?'buy_card':kind==='cast'?'cast_card':kind;
+  const payload=kind==='buy'?{slotIndex:arg}:kind==='cast'?{handIndex:arg}:kind==='tactic'?{kind:arg}:{};
+  raceUI.netClient.sendAction(action,payload);
+  return;
+ }
+ const me=raceSim.teams.blue.members[0];
+ let ok=false;
+ if(kind==='ult')ok=triggerUlt(raceSim,me);
+ else if(kind==='gear')ok=triggerGear(raceSim,me);
+ else if(kind==='rescue')ok=triggerRescue(raceSim,me);
+ else if(kind==='buy')ok=buyShopCard(raceSim,me,arg);
+ else if(kind==='cast')ok=castHandCard(raceSim,me,arg);
+ else if(kind==='tactic'){sendTacticSignal(raceSim,arg);ok=true;}
+ if(ok){
+  raceRecorder?.recordAction(raceTick,kind,arg);
+  if(raceSim.isTutorial)raceSim.tutorial?.noteAction(kind);
+ }
+}
+function startRaceTutorial(loadout){
+ if(roomSession){roomSession=null;raceUI?.leaveRoom();}
+ if(typeof createRaceTutorialMatch!=='function'||typeof createRaceScene!=='function'||!scene?.getSharedContext)return;
+ closeAll();clearInput();unlockAudio();
+ if(raceScene){raceScene.dispose();raceScene=null;}
+ lastRaceLoadout={...loadout};
+ raceTutLaunchAfter=!!loadout?.launchAfter;
+ raceReplayPlayer=null;racePaused=false;raceRecorder=null;
+ raceSim=createRaceTutorialMatch(loadout);
+ raceTick=0;raceFixedAcc=0;
+ raceScene=createRaceScene(scene.getSharedContext(),raceSim,{quality:raceUI?.getRaceQuality?.()||'ultra'});
+ raceScene.resize();
+ raceAudio?.setSettings(settings.sound,settings.volume);
+ raceAudio?.start();
+ mode='race';paused=false;raceFireHeld=false;raceResultShown=false;last=performance.now();
+ document.body.classList.add('playing','racing');
+ $('intro').classList.add('hidden');$('scene-caption').classList.add('hidden');$('hud').classList.add('hidden');$('pause').classList.add('hidden');
+ raceUI.showHud(raceSim,{replay:false,tutorialLaunch:raceTutLaunchAfter});
+ raceUI.updateHud(raceSim,raceScene.projectToScreen,{teamId:'blue',slotIndex:0});
+}
+function skipRaceTutorial(launchAfter,pack){
+ if(launchAfter){
+  startRaceMatch(pack||lastRaceLoadout||{});
+ }else{
+  exitRaceToMenu();
+  raceUI?.openLobby();
+ }
+}
+function startRaceMatch(loadout){
+ if(typeof createRaceMatch!=='function'||typeof createRaceScene!=='function'||!scene?.getSharedContext)return;
+ closeAll();clearInput();unlockAudio();
+ if(raceScene){raceScene.dispose();raceScene=null;}
+ lastRaceLoadout={...loadout};
+ raceTutLaunchAfter=false;
+ raceReplayPlayer=null;racePaused=false;
+ raceSim=createRaceMatch(loadout);
+ roomSession=loadout.onlineRoom?{seat:loadout.seat,queue:[],expected:0}:null;
+ if(roomSession)raceSim.localSeat=roomSession.seat;
+ raceTick=0;raceFixedAcc=0;
+ raceRecorder=typeof createReplayRecorder==='function'?createReplayRecorder({...loadout,seed:raceSim.seed}):null;
+ raceScene=createRaceScene(scene.getSharedContext(),raceSim,{quality:raceUI?.getRaceQuality?.()||'ultra'});
+ raceScene.resize();
+ raceAudio?.setSettings(settings.sound,settings.volume);
+ raceAudio?.start();
+ mode='race';paused=false;raceFireHeld=false;raceResultShown=false;last=performance.now();
+ document.body.classList.add('playing','racing');
+ $('intro').classList.add('hidden');$('scene-caption').classList.add('hidden');$('hud').classList.add('hidden');$('pause').classList.add('hidden');
+ if(roomSession)raceScene.setWatchTarget(roomSession.seat.teamId,roomSession.seat.slotIndex);
+ raceUI.showHud(raceSim,{replay:false});
+ raceUI.updateHud(raceSim,raceScene.projectToScreen,roomSession?.seat);
+}
+function roomDropped(){
+ if(!roomSession||raceResultShown)return;
+ exitRaceToMenu();
+ raceUI.openLobby();
+ const lang=document.documentElement.lang;
+ $('rl-btn-online').click();
+ $('rl-net-status').textContent=lang==='en'?'Connection lost. Please rejoin.':lang==='zh-Hant'?'已斷線，請重新加入。':'已断线，请重新加入。';
+}
+function toggleRacePlayback(){
+ if(!raceReplayPlayer)return;
+ if(!raceReplayPlayer.playing&&(['won','lost'].includes(raceReplayPlayer.sim.status)||raceReplayPlayer.progress>=1)){
+  raceSim=raceReplayPlayer.seekToFraction(0);raceScene.setSim(raceSim);raceHudClock=1;
+ }
+ raceReplayPlayer.playing=!raceReplayPlayer.playing;
+}
+function startRaceReplay(replayData){
+ if(roomSession){roomSession=null;raceUI?.leaveRoom();}
+ if(typeof createReplayPlayer!=='function'||typeof createRaceScene!=='function'||!scene?.getSharedContext)return;
+ closeAll();clearInput();unlockAudio();
+ if(raceScene){raceScene.dispose();raceScene=null;}
+ raceRecorder=null;racePaused=false;
+ raceReplayPlayer=createReplayPlayer(replayData);
+ raceSim=raceReplayPlayer.sim;
+ raceScene=createRaceScene(scene.getSharedContext(),raceSim,{quality:raceUI?.getRaceQuality?.()||'ultra'});
+ raceScene.resize();
+ raceScene.setWatchTarget(raceReplayPlayer.watchTeam,raceReplayPlayer.watchSlot);
+ raceAudio?.setSettings(settings.sound,settings.volume);
+ raceAudio?.start();
+ mode='race_replay';paused=false;raceFireHeld=false;raceResultShown=false;last=performance.now();
+ document.body.classList.add('playing','racing');
+ $('intro').classList.add('hidden');$('scene-caption').classList.add('hidden');$('hud').classList.add('hidden');$('pause').classList.add('hidden');
+ raceUI.showHud(raceSim,{
+  replay:true,
+  handlers:{
+   onTogglePlay:toggleRacePlayback,
+   onSeekFraction:f=>{
+    if(!raceReplayPlayer||!raceScene)return;
+    const next=raceReplayPlayer.seekToFraction(f);
+    raceSim=next;
+    raceScene.setSim(next);
+    raceHudClock=1;
+   },
+   onSpeed:s=>{if(raceReplayPlayer){raceReplayPlayer.speed=s;raceHudClock=1;}},
+   onWatch:(tid,slot)=>{if(raceReplayPlayer&&raceScene){raceReplayPlayer.setWatch(tid,slot);raceScene.setWatchTarget(tid,slot);raceHudClock=1;}},
+   onExport:()=>{if(raceReplayPlayer)raceUI.exportReplayJson(raceReplayPlayer.data);},
+   onExit:exitRaceToMenu,
+  },
+ });
+ raceUI.updateHud(raceSim,raceScene.projectToScreen,raceScene.getWatchTarget());
+ raceUI.updateReplayControls(raceReplayPlayer);
+}
+if(typeof createRaceUI==='function'&&typeof document.body?.appendChild==='function'){
+ raceUI=createRaceUI({
+  getLang:()=>document.documentElement?.lang||'zh-Hans',
+  getSettings:()=>settings,
+  onChangeQuality:q=>{
+   const clean=(q==='low'||q==='medium'||q==='high'||q==='ultra')?q:'ultra';
+   const hostQ=clean==='ultra'?'high':clean;
+   profile.saveSettings({quality:hostQ});
+   settings={...profile.data.settings};
+   applySettings();
+   raceScene?.setQuality?.(clean);
+  },
+  onChangeAudio:part=>{
+   profile.saveSettings(part);
+   settings={...profile.data.settings};
+   applySettings();
+   raceAudio?.setSettings(settings.sound,settings.volume);
+  },
+  onTogglePause:toggleRacePause,
+  onRestartMatch:pack=>{if(raceSim?.isTutorial)startRaceTutorial({...lastRaceLoadout,launchAfter:raceTutLaunchAfter});else startRaceMatch(lastRaceLoadout||pack);},
+  // The race has an independent eight-species preview. Leave the three homebound birds unchanged.
+  onStartMatch:startRaceMatch,
+  onRoomFrame:({frame})=>{
+   if(!roomSession||!frame||frame.tick<roomSession.expected||raceResultShown)return;
+   if(frame.tick!==roomSession.expected||!frame.seats||!Array.isArray(frame.actions)){
+    roomDropped();return;
+   }
+   roomSession.queue.push(frame);roomSession.expected++;
+  },
+  onRoomLost:roomDropped,
+  onStartTutorial:startRaceTutorial,
+  onSkipTutorial:skipRaceTutorial,
+  onStartReplay:startRaceReplay,
+  onPlayAgain:startRaceMatch,
+  onExitToMenu:exitRaceToMenu,
+  onPlayerAction:handleRaceAction,
+ });
+ const raceBtn=$('start-race');
+ if(raceBtn)raceBtn.onclick=()=>{unlockAudio();raceUI.openLobby();};
+ if(raceUI.fireButton){
+  raceUI.fireButton.addEventListener('pointerdown',e=>{e.preventDefault();raceFireHeld=true;});
+  for(const ev of ['pointerup','pointercancel','lostpointercapture'])raceUI.fireButton.addEventListener(ev,()=>raceFireHeld=false);
+ }
+}
 viewSurface.addEventListener('pointerdown',event=>{
+ if(mode==='race'){
+  if(event.button===0){raceFireHeld=true;markActivity();}
+  return;
+ }
  if(!firstPerson()||mode!=='playing'||paused||lookDrag||event.button!==0)return;
  if(event.pointerType==='touch'){
   const bounds=viewSurface.getBoundingClientRect();
@@ -536,12 +755,43 @@ viewSurface.addEventListener('pointermove',event=>{
  markActivity();
 });
 for(const name of ['pointerup','pointercancel','lostpointercapture']){
- viewSurface.addEventListener(name,event=>{if(lookDrag?.id===event.pointerId)lookDrag=null;});
+ viewSurface.addEventListener(name,event=>{if(lookDrag?.id===event.pointerId)lookDrag=null;raceFireHeld=false;});
 }
+addEventListener('pointerup',()=>{raceFireHeld=false;});
 addEventListener('keydown',e=>{
  if(reelStart!==null){e.preventDefault();endReel();return;}
  markActivity();if(boothMode&&e.key.toLowerCase()==='f8'){e.preventDefault();openStaff();return;}
  const k=e.key.toLowerCase();
+ if(mode==='race_replay'&&raceReplayPlayer&&raceScene){
+  if(k==='escape'){e.preventDefault();exitRaceToMenu();return;}
+  if(k===' '){e.preventDefault();if(!e.repeat)toggleRacePlayback();return;}
+  if(k>='1'&&k<='6'){
+   const idx=Number(k)-1,tid=idx<3?'blue':'red',slot=idx%3;
+   raceReplayPlayer.setWatch(tid,slot);raceScene.setWatchTarget(tid,slot);
+  }
+  return;
+ }
+ if(mode==='race'&&raceSim){
+  if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();
+  if(e.repeat)return;
+  if(raceResultShown)return;
+  if(k==='escape'){e.preventDefault();toggleRacePause();return;}
+  if(racePaused)return;
+  keys.add(k);
+  if(k==='q')handleRaceAction('ult');
+  else if(k==='e')handleRaceAction('gear');
+  else if(k==='f')handleRaceAction('rescue');
+  else if(k==='z')handleRaceAction('buy',0);
+  else if(k==='x')handleRaceAction('buy',1);
+  else if(k==='c')handleRaceAction('buy',2);
+  else if(k==='1')handleRaceAction('cast',0);
+  else if(k==='2')handleRaceAction('cast',1);
+  else if(k==='3')handleRaceAction('cast',2);
+  else if(k==='g')handleRaceAction('tactic','burst');
+  else if(k==='h')handleRaceAction('tactic','curse');
+  else if(k==='v')handleRaceAction('tactic','safe');
+  return;
+ }
  if(mode==='result'&&state.won&&resultElapsed!==null&&k==='escape'&&!e.repeat&&!$('booth-staff-dialog').open){
   e.preventDefault();showResult(performance.now());return;
  }
@@ -551,8 +801,8 @@ addEventListener('keydown',e=>{
  if(['arrowup','arrowdown','arrowleft','arrowright',' '].includes(k))e.preventDefault();if(e.repeat)return;
  if(k==='p'||k==='escape'){e.preventDefault();pause();return;}keys.add(k);if(k==='e')action('eat');if(boothMode&&(k==='r'||k==='f'))boothInteraction();else{if(k==='r')action('rescue');if(k==='f')action('signal');}
 });
-addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));addEventListener('blur',()=>{clearInput();pause();});
-addEventListener('pagehide',()=>{checkpoint();audio.update({...state,paused:true},0);});document.addEventListener('visibilitychange',()=>{if(document.hidden){clearInput();pause();audio.update({...state,paused:true},0);}else last=performance.now();});
+addEventListener('keyup',e=>keys.delete(e.key.toLowerCase()));addEventListener('blur',()=>{raceFireHeld=false;clearInput();if(roomSession)raceUI.netClient.sendInput({},true);pause();});
+addEventListener('pagehide',()=>{checkpoint();audio.update({...state,paused:true},0);});document.addEventListener('visibilitychange',()=>{if(document.hidden){raceFireHeld=false;clearInput();pause();if(roomSession)raceUI.netClient.sendInput({},true);audio.update({...state,paused:true},0);}else last=performance.now();});
 function movementInput(elapsed){
  const first=firstPerson();
  const leftArrow=keys.has('arrowleft'),rightArrow=keys.has('arrowright');
@@ -614,13 +864,98 @@ function attract(now){
  }
  return v;
 }
+let raceHudClock=0;
 function loop(now){
  requestAnimationFrame(loop);const elapsed=Math.max(0,(now-last)/1000),dt=Math.min(.05,elapsed);last=now;
+ if(mode==='race_replay'&&raceReplayPlayer&&raceScene){
+  if(!document.hidden){
+   const evs=raceReplayPlayer.stepFrame(dt);
+   raceSim=raceReplayPlayer.sim;
+   for(const ev of evs){raceAudio?.playEvent(ev);raceScene.onEvent?.(ev);}
+   raceAudio?.setSettings(settings.sound,settings.volume);
+   if(raceReplayPlayer.playing)raceAudio?.update(raceSim,dt);
+   raceScene.render(dt);
+   raceHudClock+=dt;
+   if(raceHudClock>=.04||evs.length){
+    raceHudClock=0;
+    raceUI.updateHud(raceSim,raceScene.projectToScreen,{teamId:raceReplayPlayer.watchTeam,slotIndex:raceReplayPlayer.watchSlot});
+    raceUI.updateReplayControls(raceReplayPlayer);
+   }
+  }
+  return;
+ }
+ if(mode==='race'&&raceSim&&raceScene){
+  if(roomSession||(!document.hidden&&!racePaused)){
+   // Third-person chase camera looks toward +Z: screen-left is +X, screen-right is -X!
+   const keyHor=Number(keys.has('a')||keys.has('arrowleft'))-Number(keys.has('d')||keys.has('arrowright'));
+   const keyVer=Number(keys.has('w')||keys.has('arrowup'))-Number(keys.has('s')||keys.has('arrowdown'));
+   const tIn=raceUI?.getTouchInput?.();
+   const hor=tIn?.active?tIn.x:keyHor;
+   const ver=tIn?.active?tIn.z:keyVer;
+   const rInput={x:hor,z:ver,slide:keys.has(' ')||keys.has('shift')||!!tIn?.slide,fire:raceFireHeld||keys.has('j')||!!tIn?.fire};
+   if(roomSession){
+    if(raceResultShown)return;
+    raceUI.netClient.sendInput(racePaused||document.hidden?{}:rInput);
+   }
+   const stepDt=typeof REPLAY_FIXED_DT==='number'?REPLAY_FIXED_DT:.025;
+   raceFixedAcc+=Math.min(.075,elapsed);
+   if(roomSession)raceFixedAcc=Math.min(.051,raceFixedAcc);
+   let stepped=0,hadEvents=false;
+   while((raceFixedAcc>=stepDt||roomSession?.queue.length>1)&&stepped++<(roomSession?28:3)){
+    if(roomSession){
+     const frame=roomSession.queue[0];
+     if(!frame)break;
+     if(!(raceTick%2))raceRecorder?.recordRoom(raceTick,frame);
+     advanceRoom(raceSim,frame,raceTick%2);
+     if(raceTick%2)roomSession.queue.shift();
+    }else{
+     const qInput=raceRecorder?raceRecorder.recordInput(raceTick,rInput):rInput;
+     stepRaceMatch(raceSim,qInput,stepDt);
+    }
+    raceRecorder?.observeEvents(raceTick,raceSim);
+    raceTick++;
+    raceFixedAcc=Math.max(0,raceFixedAcc-stepDt);
+    if(raceSim.events.length)hadEvents=true;
+    if(!document.hidden&&!racePaused&&!(roomSession?.queue.length>1))
+     for(const ev of raceSim.events){raceAudio?.playEvent(ev);raceScene.onEvent?.(ev);}
+     if(raceSim.status==='won'||raceSim.status==='lost')break;
+   }
+   if(document.hidden)return;
+   if(racePaused){
+    if(!['won','lost'].includes(raceSim.status))return;
+    raceUI.closePauseModal();racePaused=false;
+   }
+   raceAudio?.setSettings(settings.sound,settings.volume);
+   raceAudio?.update(raceSim,dt);
+   raceScene.render(dt);
+   raceHudClock+=dt;
+   if(raceHudClock>=.04||hadEvents){
+    raceHudClock=0;
+    raceUI.updateHud(raceSim,raceScene.projectToScreen,roomSession?.seat);
+   }
+   if((raceSim.status==='won'||raceSim.status==='lost')&&!raceResultShown){
+    raceResultShown=true;
+    if(roomSession)raceUI.leaveRoom();
+    raceUI.updateHud(raceSim,raceScene.projectToScreen,roomSession?.seat);
+    if(raceSim.isTutorial){
+     const elapsedTut=raceSim.time;
+     raceUI.store?.setTutorialDone?.(true);
+     setTimeout(()=>{if(mode==='race'&&raceSim?.isTutorial)raceUI.showTutorialComplete(elapsedTut);},1100);
+    }else{
+     const finalReplay=raceRecorder?raceRecorder.finalize(raceSim):null;
+     raceRecorder=null; // The result animation must not append inputs to the saved match.
+     const completed=raceSim;
+     setTimeout(()=>{if(mode==='race'&&raceSim===completed)raceUI.showResult(raceSim,finalReplay);},1200);
+    }
+   }
+  }
+  return;
+ }
  if(mode==='playing'&&!paused){
   if(keys.size||touch.size||slideHeld)markActivity();
   const simulationTime=Math.min(.25,elapsed);
   const input=movementInput(simulationTime);
-  const beforeSnag=!!state.snag,wasInOil=state.inOil,wasInWater=state.terrain==='water';
+  const beforeSnag=!!state.snag,wasInOil=state.inOil,wasInWater=state.terrain==='water',wasInPlastic=!!state.inPlastic;
   const beforeLanding=nearLanding(),wasBlocked=beforeLanding?.blocked;
   const deadline=boothMode&&boothPhase==='challenge'?boothEntry.duration:Infinity;
   let remaining=Math.min(simulationTime,deadline-state.time);
@@ -637,6 +972,7 @@ function loop(now){
   if(snagChanged)audio.cue(state.snag?'snag':'release');
   if(enteredOil)audio.cue('oil');
   if(!wasInWater&&state.terrain==='water'&&state.moving)audio.cue('splash');
+  if(!wasInPlastic&&state.inPlastic&&state.moving)audio.cue('splash');
   if(wasBlocked&&beforeLanding&&!beforeLanding.blocked)audio.cue('landing');
   const caughtFish=state.food>lastFood;
   if(caughtFish)audio.cue('fish');
@@ -691,5 +1027,5 @@ function loop(now){
 }
 try{markActivity();syncBoothLayout();scene=createScene($('world'),{...settings,world:activeWorld()});applySettings();refreshMenu();
  document.querySelectorAll('#intro[inert],.top-actions[inert]').forEach(el=>el.removeAttribute('inert'));
- addEventListener('resize',()=>scene.resize());requestAnimationFrame(loop);}catch(err){console.error(err);$('error').classList.remove('hidden');$('start').disabled=true;$('continue').disabled=true;}
+ addEventListener('resize',()=>{scene.resize();raceScene?.resize();});requestAnimationFrame(loop);}catch(err){console.error(err);$('error').classList.remove('hidden');$('start').disabled=true;$('continue').disabled=true;}
 

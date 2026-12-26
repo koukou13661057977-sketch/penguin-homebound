@@ -19,7 +19,7 @@ export const WORLD = Object.freeze({
   iceShelf(0,44),iceShelf(70,92),iceShelf(149,180),
   {type:'ellipse',x:-4,z:112,rx:4,rz:9},
   {type:'ellipse',x:4,z:132,rx:4,rz:8},
-  iceShelf(240,257),iceShelf(314,332),iceShelf(352,455),iceShelf(460,640),
+  iceShelf(240,257),iceShelf(314,332),iceShelf(352,455),iceShelf(462.5,640),
  ],
  obstacles:[
   {x:-11,z:20,rx:2.8,rz:4,height:3},{x:10,z:30,rx:3,rz:5,height:3.5},
@@ -34,7 +34,7 @@ export const WORLD = Object.freeze({
   {x:4,z:375},{x:-4,z:439},{x:-4,z:490},{x:4,z:542},{x:-3,z:578}],
  signals:[{id:'channel-friend',x:4,z:321,cause:'net'},{id:'coast-friend',x:-4,z:430,cause:'oil'}],
  fish:[[0,47],[1,64],[-.7,67],[2.2,94.8],[-6,100],[3,113],[5,121.6],[-4,144],[-1.8,146.4],[1.2,183],[-3,187],[6,205],
-  [-6,224],[2,237.4],[4,260],[-4,274],[3,295],[-2,308],[-2,340],[2,348],[-5,338],[4,335],[0,457.5],[-4,457.5]]
+  [-6,224],[2,237.4],[4,260],[-4,274],[3,295],[-2,308],[-2,340],[2,348],[-5,338],[4,335],[0,458.2],[-4,458.2]]
   .map(([x,z],id)=>({id,x,z})),
  oilPatches:[oil(-4.8,211,4.1,8,0),oil(5.4,231,4.2,8,1.4),oil(-5,277,3.7,7,3.2),oil(5,305,4.2,7,4.8),oil(-5,344,4.1,6,2.2)],
  plasticZones:[
@@ -84,6 +84,23 @@ function intersectsIce(x,z,rx,rz,world){
  return world.ice.some(shape=>shape.type==='rect'
   ?Math.abs(x-shape.x)<=shape.width/2+rx&&Math.abs(z-shape.z)<=shape.length/2+rz
   :intersectsEllipse(x,z,rx,rz,shape));
+}
+
+export function campLayout(camp,world=WORLD){
+ const lane=laneAt(camp.z,world),side=camp.x>=lane.x?1:-1;
+ const hutX=camp.x+side*2.45,hutZ=camp.z;
+ const padX=camp.x+side*1.65,padZ=camp.z-2.55;
+ return {
+  side,
+  hut:{x:hutX,z:hutZ,halfWidth:1.6,halfDepth:1.45},
+  pad:{x:padX,z:padZ,halfWidth:.88,halfDepth:.68},
+ };
+}
+
+export function shelterRock(shelter,world=WORLD,index=0){
+ const scale=world.zScale||1,lane=laneAt(shelter.z,world),side=shelter.x>=lane.x?1:-1;
+ const offset=index===0?4.2:3.35;
+ return {x:shelter.x+side*offset,z:shelter.z+1.8*scale,rx:1.45,rz:1.65*scale,height:2.45,side};
 }
 
 export function terrainAt(x,z,world=WORLD){return intersectsIce(x,z,0,0,world)?'ice':'water';}

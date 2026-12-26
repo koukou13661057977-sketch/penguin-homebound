@@ -14,6 +14,9 @@ export const COAST_COPY = [
  ['幼鸟在等你。穿过漏油海峡，带 4 条鱼回巢。','幼鸟在等你。穿过漏油海峡，带 4 条鱼回巢。','Your chicks are waiting. Cross the oil channel and bring home 4 fish.', '幼鳥在等你。穿過漏油海峽，帶 4 條魚回巢。'],
  ['带 4 条鱼回巢。多捕的可以补充体力。','带 4 条鱼回巢。多捕的可以补充体力。','Bring home 4 fish. Eat the extras to recover energy.', '帶 4 條魚回巢。多捕的可以補充體力。'],
  ['本机自动保存 · 2.0','本机自动保存 · 2.0','Local autosave · 2.0', '本機自動保存 · 2.0'],
+ ['本机自动保存 · 4.0','本机自动保存 · 4.0','Local autosave · 4.0', '本機自動保存 · 4.0'],
+ ['塑料缠慢了游速 · 绕开或留意鱼群','塑料缠慢了游速 · 绕开或留意鱼群','Plastic slows you down · Steer clear and watch the fish', '塑料纏慢了游速 · 繞開或留意魚群'],
+ ['快到雪脊了 · 还缺 {0} 条鱼，前面将没有水域','快到雪脊了 · 还缺 {0} 条鱼，前面将没有水域','Snow ridge ahead · Catch {0} more fish before leaving the water', '快到雪脊了 · 還缺 {0} 條魚，前面將沒有水域'],
  ['冰湾 → 觅食湾 → 漏油海峡 → 登陆口 → 归巢','冰湾 → 觅食湾 → 漏油海峡 → 登陆口 → 归巢','Ice Bay → Drift Bay → Oil Channel → Landing → Home', '冰灣 → 覓食灣 → 漏油海峽 → 登陸口 → 歸巢'],
  ['喂鱼 {0} / {1}','喂鱼 {0} / {1}','Feeding {0} / {1}', '餵魚 {0} / {1}'],
  ['查看成绩','查看成绩','View results','查看成績'],
@@ -182,5 +185,11 @@ COAST_COPY.push(...[
   "缠网时按提示方向退出。等向导让路再上岸，到岩石背后避风。",
   "Follow the arrow to escape a net. Wait for the guide to let you through. Shelter behind rocks.",
   "纏網時按提示方向退出。等嚮導讓路再上岸，到岩石背後避風。"
+ ],
+ [
+  "3v3 极地 Boss 竞赛",
+  "3v3 极地 Boss 竞赛",
+  "3v3 Polar Boss Race",
+  "3v3 極地 Boss 競賽"
  ]
 ]);
