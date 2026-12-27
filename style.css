@@ -1777,6 +1777,7 @@ body.has-touch .race-touch-controls,body.force-race-touch .race-touch-controls{d
 }
 
 /* Keep the three post-match actions on the same baseline at phone widths. */
+.race-result #race-res-title:focus{outline:none}
 .race-result #race-res-sub,.race-result .score-team th{color:#bad7e9}
 .race-result .race-result-actions{align-items:center}
 .race-result .race-result-actions button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;height:auto;margin:0!important;line-height:1.25}

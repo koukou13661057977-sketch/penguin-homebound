@@ -192,8 +192,8 @@ export const RACE_CARDS = [
     cost: 60,
     target: 'self',
     icon: '➕',
-    short: '被动护身：濒死免死回 50 体温',
-    desc: '随身装备 1 次免死急救保护：当体温跌至 0 时自动复活并恢复 50 体温与 2 秒无敌。',
+    short: '自动复苏 · 体温 +55',
+    desc: '体温归零时自动恢复 55 点体温，并获得 2.4 秒无敌。只生效一次。',
     passiveEquip: true,
   },
   {

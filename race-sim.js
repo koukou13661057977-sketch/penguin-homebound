@@ -10,7 +10,7 @@
 //     Absolute Zero, Blacktide Meteor, Aurora Sanctuary, Golden Krill Storm) with multi-charge counter wards!
 
 import { RACE_PENGUINS, PENGUIN_BY_ID, RACE_GEARS, GEAR_BY_ID, RACE_BOSSES, BOSS_BY_ID, pickBossForMap } from './race-roster.js?v=4.0.0-release';
-import { CARD_BY_ID, RACE_DECK_PRESETS, validateDeck, cardCostFor, rollShopSlots } from './race-cards.js?v=4.0.0-release';
+import { CARD_BY_ID, RACE_DECK_PRESETS, validateDeck, cardCostFor, rollShopSlots } from './race-cards.js?v=4.0.0-release2';
 import { createRaceMap, createTutorialMap, RACE_MAPS, BOSS_ARENA_START } from './race-map.js?v=4.0.0-release';
 import { createTutorialSession } from './race-tutorial.js?v=4.0.0-release';
 
@@ -28,6 +28,8 @@ const AI_NAMES_RED = ['红潮先锋·炽羽', '极夜破盾·霜牙', '深海策
 const HIGH_TIER_CARDS = ['orbital_ice_cannon', 'emperor_stampede', 'absolute_zero', 'blacktide_meteor', 'aurora_sanctuary', 'golden_krill_storm', 'ocean_horn', 'group_seal'];
 
 // 5-Tier Transparent Skill-Based AI Levels (pure intelligence & execution pacing, zero stat cheating!)
+export const raceMaxWarmth = hero => Math.round(hero.stats.maxHp * 1.65);
+
 export const AI_TIERS = [
   { id: 'lv1', name: 'Lv.1 萌新', en: 'Lv.1 Novice',  badge: '轻松逛街', paceZ: .66, fireMin: .28, fireSpan: .18, shopCd: 5.5, cardCd: 6.2, fishSeek: false, smartDodge: false, smartTiming: false, slideRate: .35, steerGain: .48, grazeSeek: false },
   { id: 'lv2', name: 'Lv.2 常规', en: 'Lv.2 Regular', badge: '标准配合', paceZ: .88, fireMin: .11, fireSpan: .10, shopCd: 3.3, cardCd: 3.8, fishSeek: true,  smartDodge: false, smartTiming: false, slideRate: .78, steerGain: .66, grazeSeek: false },
@@ -60,7 +62,7 @@ function createMember({ id, teamId, slot, name, isHuman, speciesId, gearId, deck
     x: startX, y: 0, z: 4, vx: 0, vy: 0, vz: 0, heading: 0, speed: 0,
     airborne: false, lastRampAt: -10,
     terrain: 'ice', sliding: false, slideLocked: false, moving: false,
-    hp: Math.round(hero.stats.maxHp * 1.65), maxHp: Math.round(hero.stats.maxHp * 1.65),
+    hp: raceMaxWarmth(hero), maxHp: raceMaxWarmth(hero),
     energy: 100,
     oil: 0,
     ultCharge: 22,

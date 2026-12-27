@@ -8,7 +8,7 @@
 import {
   createRaceMatch, stepRaceMatch, buyShopCard, castHandCard,
   triggerUlt, triggerGear, triggerRescue, sendTacticSignal, computeRaceMVP, advanceRoom,
-} from './race-sim.js?v=4.0.0-release';
+} from './race-sim.js?v=4.0.0-release2';
 
 export const REPLAY_VERSION = 1;
 export const REPLAY_FIXED_DT = 0.025; // Strict 40Hz deterministic simulation tick!

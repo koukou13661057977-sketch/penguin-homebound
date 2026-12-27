@@ -3,21 +3,21 @@
 // - Independent 5-Tier Ally AI & Rival AI Difficulty Selectors (Lv.1 Novice .. Lv.5 Ace)
 // - Multi-Account Local Profile System (custom named decks, stats, PIN lock, export/import backup)
 // - Per-Account IndexedDB Replay Library + Cinema 6-Perspective Global Replay Player Controls
-// - 3-Map Selector, Offline AI vs Online WebSocket Room Mode, Complete Trilingual i18n & 11 Eco-Facts
+// - 8-Map Selector, Offline AI vs Online WebSocket Room Mode, Complete Trilingual i18n & 18 Eco-Facts
 
 import { RACE_PENGUINS, PENGUIN_BY_ID, RACE_GEARS, RACE_BOSSES, getBossPoolForMap } from './race-roster.js?v=4.0.0-release';
-import { CARD_CATEGORIES, RACE_CARDS, CARD_BY_ID, RACE_DECK_PRESETS, DECK_SIZE, cardCostFor } from './race-cards.js?v=4.0.0-release';
+import { CARD_CATEGORIES, RACE_CARDS, CARD_BY_ID, RACE_DECK_PRESETS, DECK_SIZE, cardCostFor } from './race-cards.js?v=4.0.0-release2';
 import { getCardArtSVG, getSkillArtSVG, getBossPortraitSVG, getPenguinAvatarSVG } from './race-art.js?v=4.0.0-release';
 import { RACE_MAPS, BOSS_ARENA_START } from './race-map.js?v=4.0.0-release';
-import { getRaceLocale, getEcoFact, RACE_ECO_FACTS } from './race-i18n.js?v=4.0.0-release';
+import { getRaceLocale, getEcoFact, RACE_ECO_FACTS, replayMarkerLabel } from './race-i18n.js?v=4.0.0-release2';
 import { createRaceNetClient } from './race-net.js?v=4.0.0-release';
-import { createRaceAccountStore } from './race-store.js?v=4.0.0-release';
-import { validateReplayData } from './race-replay.js?v=4.0.0-release';
+import { createRaceAccountStore } from './race-store.js?v=4.0.0-release2';
+import { validateReplayData } from './race-replay.js?v=4.0.0-release2';
 import { getTutorialCopy } from './race-tutorial.js?v=4.0.0-release';
 import { createLobbyShowcase } from './race-showcase.js?v=4.0.0-release';
 import {
-  AI_TIERS, buyShopCard, castHandCard, triggerUlt, triggerGear, triggerRescue, sendTacticSignal, computeRaceMVP,
-} from './race-sim.js?v=4.0.0-release';
+  AI_TIERS, raceMaxWarmth, buyShopCard, castHandCard, triggerUlt, triggerGear, triggerRescue, sendTacticSignal, computeRaceMVP,
+} from './race-sim.js?v=4.0.0-release2';
 
 const safeText = value => String(value ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const fmtClock = s => `${Math.floor(s / 60).toString().padStart(2, '0')}:${Math.floor(s % 60).toString().padStart(2, '0')}`;
@@ -880,7 +880,7 @@ export function createRaceUI({
     const cur = PENGUIN_BY_ID[loadout.species];
     const lcur = locPenguin(cur, t);
     lobby.querySelector('#rl-drag-hint').textContent = lang === 'en' ? '🖱 Drag to Spin 360°' : (lang === 'zh-Hant' ? '🖱 拖曳 360° 旋轉' : '🖱 拖拽 360° 旋转');
-    lobby.querySelector('#rl-stage-caption').innerHTML = `<strong>${lcur.name}</strong><span style="color:${cur.accent}">${lcur.role}</span><em>${t.hpCap} ${cur.stats.maxHp}</em>`;
+    lobby.querySelector('#rl-stage-caption').innerHTML = `<strong>${lcur.name}</strong><span style="color:${cur.accent}">${lcur.role}</span><em>${t.hpCap} ${raceMaxWarmth(cur)}</em>`;
     lobby.querySelector('#race-hero-detail').innerHTML = `
       <div class="detail-with-art">
         <span class="detail-ult-art">${getSkillArtSVG(cur.ult.id)}</span>
@@ -916,7 +916,13 @@ export function createRaceUI({
       btn.type = 'button';
       btn.className = 'race-preset-btn' + (loadout.presetId === p.id ? ' selected' : '');
       btn.textContent = t.presets?.[p.id] || p.name;
-      btn.title = p.desc;
+      const tip = {
+        epic_aces: words('高价王牌，留到关键时刻使用。','高價王牌，留到關鍵時刻使用。','Save high-cost cards for key moments.'),
+        burst: words('破盾后集中进攻。','破盾後集中進攻。','Focus your attacks after the shield breaks.'),
+        curse: words('用黑卡打乱对手的节奏。','用黑卡打亂對手的節奏。','Disrupt the other team with curses.'),
+        balanced: words('兼顾进攻、保温和防守。','兼顧進攻、保溫和防守。','Balance damage, warmth and defence.'),
+      };
+      btn.title = tip[p.id]||btn.textContent;
       btn.onclick = () => { loadout.deck = [...p.cards]; loadout.presetId = p.id; persistLoadout(); renderLobby(); };
       presetRow.appendChild(btn);
     }
@@ -1408,11 +1414,12 @@ export function createRaceUI({
 
     // Render highlight markers once per replay
     const marksEl = hud.querySelector('#rep-marks');
-    if (marksEl.dataset.rid !== player.data.id) {
-      marksEl.dataset.rid = player.data.id;
+    const markerKey=curLang()+'|'+player.data.id;
+    if (marksEl.dataset.rid !== markerKey) {
+      marksEl.dataset.rid = markerKey;
       marksEl.innerHTML = (player.data.highlights || []).map(h => {
         const pct = Math.max(0, Math.min(100, (h.tick / Math.max(1, player.totalTicks)) * 100));
-        return `<i class="rt-mark ${safeText(h.kind)}" style="left:${pct.toFixed(1)}%" title="${fmtClock(h.time)} · ${safeText(h.label)}"></i>`;
+        return `<i class="rt-mark ${safeText(h.kind)}" style="left:${pct.toFixed(1)}%" title="${fmtClock(h.time)} · ${safeText(replayMarkerLabel(h,curLang()))}"></i>`;
       }).join('');
     }
 

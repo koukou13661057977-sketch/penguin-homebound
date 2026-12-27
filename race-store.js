@@ -3,10 +3,10 @@
 // Never touches host single-player keys ('homebound-profile-v1' / 'homebound-booth-v1')!
 // Gracefully degrades to in-memory storage in headless Node or restricted private-browsing environments.
 
-import { RACE_DECK_PRESETS, validateDeck } from './race-cards.js?v=4.0.0-release';
+import { RACE_DECK_PRESETS, validateDeck } from './race-cards.js?v=4.0.0-release2';
 import { RACE_PENGUINS, RACE_GEARS } from './race-roster.js?v=4.0.0-release';
 import { RACE_MAPS } from './race-map.js?v=4.0.0-release';
-import { validateReplayData } from './race-replay.js?v=4.0.0-release';
+import { validateReplayData } from './race-replay.js?v=4.0.0-release2';
 
 const ACCOUNT_STORAGE_KEY = 'penguin-race-accounts-v1';
 const IDB_NAME = 'penguin-race-replays-v1';

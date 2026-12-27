@@ -1,5 +1,5 @@
-// Complete Trilingual Localization (zh-Hans / zh-Hant / en) + 14 Polar & Global Ocean Conservation Eco-Facts
-// Covers all 8 penguins, 4 gears, 22 tactical cards, 4 presets, 6 Bosses, 6 maps, online lobby & HUD copy.
+// Complete Trilingual Localization (zh-Hans / zh-Hant / en) + 18 Polar & Global Ocean Conservation Eco-Facts
+// Covers all 8 penguins, 4 gears, 22 tactical cards, 4 presets, 13 Bosses, 8 maps, online lobby & HUD copy.
 
 export function normalizeRaceLang(raw) {
   const s = String(raw || '').toLowerCase();
@@ -142,9 +142,9 @@ export const RACE_I18N = {
     filterAll: '全部 (22)',
     filterBurst: '红·爆发',
     filterCurse: '紫·黑卡',
-    filterDefense: '蓝·盾奶',
+    filterDefense: '蓝·防守',
     filterPassive: '绿·成长',
-    hpCap: '基础体温',
+    hpCap: '体温上限',
     passiveTag: '被动',
     ultTag: '大招',
     launchReady: '开始 3v3 人机赛',
@@ -203,6 +203,46 @@ export const RACE_I18N = {
       oil_sawfish: { name: '油污锯鳐 · 裂刃', short: '油污锯鳐', kind: '全图轮换·极速' },
       sonar_whale: { name: '声呐巨鲸 · 凛鸣', short: '声呐巨鲸', kind: '全图轮换·声波' },
     },
+    penguins: {
+      gentoo: { name: '巴布亚企鹅', role: '领游先锋', badge: '加速尾流', pName: '破浪尾流', pDesc: '游速提升 15%，紧随其后的队友也会加速 8%。', uName: '鱼雷连冲', uDesc: '向前冲刺 3.4 秒，期间无敌，可连续击中首领。' },
+      adelie: { name: '阿德利企鹅', role: '耐寒先锋', badge: '冰晶护盾', pName: '极地耐力', pDesc: '体温流失减少 35%。体温越低，伤害越高，最多增加 25%。', uName: '冰墙共振', uDesc: '冰墙保护你 3.5 秒，消失时向首领发出破盾冲击波。' },
+      chinstrap: { name: '帽带企鹅', role: '冰上快攻', badge: '擦身闪避', pName: '刀锋滑行', pDesc: '冰上滑行特别快，擦身避开障碍可恢复体力并获得磷虾币。', uName: '旋刃冰舞', uDesc: '六枚冰刃环绕身边 6 秒。滑得越快，冰刃射得越快。' },
+      emperor: { name: '帝企鹅', role: '团队守护', badge: '极光柱', pName: '围圈取暖', pDesc: '体温上限提高 25%，身边的队友也较慢失温。', uName: '极光天降', uDesc: '召唤一道极光追击首领 5 秒，期间可自由移动和攻击。' },
+      macaroni: { name: '长冠企鹅', role: '连击射手', badge: '金羽连射', pName: '连环命中', pDesc: '连续命中可提升射速，最多加快 50%。受击时层数减半。', uName: '金羽流星雨', uDesc: '跃起后连续发射追踪首领的金羽冰锥，持续 4 秒。' },
+      littleblue: { name: '小蓝企鹅', role: '补给专家', badge: '买卡折扣', pName: '淘金好手', pDesc: '受击范围缩小 20%，磷虾币收入提高 32%，买卡享八五折。', uName: '聚宝漩涡', uDesc: '打击首领，并获得 45 枚磷虾币和一张卡。' },
+      yelloweyed: { name: '黄眼企鹅', role: '战术支援', badge: '弱点追踪', pName: '看穿弱点', pDesc: '击中首领后，全队对它的伤害逐步增加，最多提升 15%。', uName: '极地共鸣', uDesc: '全队大招充能加快，对首领的伤害提高 30%，持续 7 秒。' },
+      galapagos: { name: '加拉帕戈斯企鹅', role: '清污突击', badge: '抗油加速', pName: '防水羽衣', pDesc: '碰油不减速，反而加速 3 秒，期间伤害提高 15%。', uName: '净海旋流', uDesc: '卷走队友身上的浮油和场内部分陷阱。清除得越多，伤害越高。' },
+    },
+    gears: {
+      homing_shards: { name: '追踪冰锥', tag: '自动锁定', desc: '一次射出六枚会追踪目标的冰锥。' },
+      ice_hammer: { name: '破冰重锤', tag: '破盾', desc: '重击前方目标，对护盾造成 2.6 倍伤害。' },
+      hydro_beam: { name: '高压水炮', tag: '持续攻击', desc: '向首领喷射高压水柱，持续 2.6 秒。' },
+      orca_whistle: { name: '虎鲸哨', tag: '短暂无敌', desc: '召唤虎鲸跃出水面重击目标，同时获得 1.4 秒无敌。' },
+    },
+    cards: {
+      desperate_fury: { name: '破釜沉舟', short: '体温 −40% · 伤害 +55%', desc: '消耗目前体温的 40%，接下来 12 秒对首领的伤害提高 55%。' },
+      krill_flask: { name: '高能鱼油瓶', short: '大招充能 +65%', desc: '立即补充 65% 大招能量。' },
+      ocean_horn: { name: '海洋号角', short: '召唤支援 · 1350 伤害', desc: '决战时重击首领。途中使用可让全队加速并获得磷虾币。' },
+      rapid_reload: { name: '极速整备', short: '重置装备 · 射速 +25%', desc: '立即重置装备冷却时间，射速提高 25%，持续 8 秒。' },
+      orbital_ice_cannon: { name: '极地轨道冰炮', short: '破盾 · 2400 伤害', desc: '决战时先击破最多 2200 点护盾，再造成 2400 点基础伤害。' },
+      emperor_stampede: { name: '帝企鹅冲锋', short: '全队加速 · 2100 伤害', desc: '全队冲锋 10 秒，射速提高 35%。决战时另对首领造成 2100 点基础伤害。' },
+      group_seal: { name: '群体封印', short: '封印对手 6 秒', desc: '对方全队 6 秒内无法使用大招和装备。' },
+      polar_chill: { name: '极地寒流', short: '对手伤害 −35% · 8 秒', desc: '对方全队持续失温，伤害降低 35%，持续 8 秒。' },
+      boss_surge: { name: '生态恶化', short: '对方首领护盾 +1800', desc: '对方赛道的首领增加 1800 点护盾，并加快攻击。' },
+      tourist_block: { name: '游客抢拍团', short: '封路或减速 5 秒', desc: '途中关闭对方闸门。决战时干扰对手视线和移动。' },
+      dark_slick: { name: '暗流浮油', short: '对方领先者沾油 +45%', desc: '向对方领先者泼油，降低移速和射速。防水羽衣可抵挡。' },
+      energy_siphon: { name: '能量虹吸', short: '抽走对手 35% 能量', desc: '对方每名选手失去 35% 大招能量，你恢复 20%。' },
+      absolute_zero: { name: '绝对零度', short: '减速 70% · 封印 4.5 秒', desc: '冻结对方全队并封印大招和装备，对方首领提前狂暴。' },
+      blacktide_meteor: { name: '黑潮陨石雨', short: '陨石雨 · 夺币 8 秒', desc: '对方赛道落下陨石，持续 8 秒。期间可夺取对手的磷虾币。' },
+      aurora_ward: { name: '极光护盾', short: '反弹一张黑卡', desc: '解除封印和寒流，8 秒内反弹下一张黑卡。' },
+      warm_beacon: { name: '应急暖风站', short: '全队体温 +42 · 清油', desc: '全队恢复 42 点体温和 45 点体力，沾油度降低 50 个百分点。' },
+      rescue_kit: { name: '科考急救包', short: '自动复苏 · 体温 +55', desc: '体温归零时自动恢复 55 点体温，并获得 2.4 秒无敌。只生效一次。' },
+      aurora_sanctuary: { name: '极光方舟', short: '恢复 75% · 无敌 4 秒', desc: '全队恢复 75% 体温，清除油污，无敌 4 秒，并可反弹两张黑卡。' },
+      krill_spirit: { name: '聚灵冰核', short: '每层伤害 +3%', desc: '捕鱼、击破标靶或救助同伴可累积层数，伤害最多提高 45%。' },
+      aurora_thunder: { name: '极光雷鸣', short: '每 4 秒自动落雷', desc: '决战时每 4 秒劈下雷电，造成 210 点基础伤害。' },
+      card_clone: { name: '卡牌复制', short: '复制最贵的手牌', desc: '复制手中费用最高的卡。没有手牌时优先复制上一张用过的卡。' },
+      golden_krill_storm: { name: '黄金磷虾风暴', short: '全队收入翻倍 12 秒', desc: '立即获得磷虾币和一张高阶卡。全队磷虾币收入翻倍，持续 12 秒。' },
+    },
     presets: {
       epic_aces: '终极王牌流', burst: '极速核爆流', curse: '黑卡心理战', balanced: '稳健全能流',
     },
@@ -229,9 +269,9 @@ export const RACE_I18N = {
     filterAll: '全部 (22)',
     filterBurst: '紅·爆發',
     filterCurse: '紫·黑卡',
-    filterDefense: '藍·盾奶',
+    filterDefense: '藍·防守',
     filterPassive: '綠·成長',
-    hpCap: '基礎體溫',
+    hpCap: '體溫上限',
     passiveTag: '被動',
     ultTag: '大招',
     launchReady: '開始 3v3 人機賽',
@@ -290,6 +330,46 @@ export const RACE_I18N = {
       oil_sawfish: { name: '油污鋸鰩 · 裂刃', short: '油污鋸鰩', kind: '全圖輪換·極速' },
       sonar_whale: { name: '聲納巨鯨 · 凜鳴', short: '聲納巨鯨', kind: '全圖輪換·聲波' },
     },
+    penguins: {
+      gentoo: { name: '巴布亞企鵝', role: '領游先鋒', badge: '加速尾流', pName: '破浪尾流', pDesc: '游速提升 15%，緊隨其後的隊友也會加速 8%。', uName: '魚雷連衝', uDesc: '向前衝刺 3.4 秒，期間無敵，可連續擊中首領。' },
+      adelie: { name: '阿德利企鵝', role: '耐寒先鋒', badge: '冰晶護盾', pName: '極地耐力', pDesc: '體溫流失減少 35%。體溫越低，傷害越高，最多增加 25%。', uName: '冰牆共振', uDesc: '冰牆保護你 3.5 秒，消失時向首領發出破盾衝擊波。' },
+      chinstrap: { name: '帽帶企鵝', role: '冰上快攻', badge: '擦身閃避', pName: '刀鋒滑行', pDesc: '冰上滑行特別快，擦身避開障礙可恢復體力並獲得磷蝦幣。', uName: '旋刃冰舞', uDesc: '六枚冰刃環繞身邊 6 秒。滑得越快，冰刃射得越快。' },
+      emperor: { name: '帝企鵝', role: '團隊守護', badge: '極光柱', pName: '圍圈取暖', pDesc: '體溫上限提高 25%，身邊的隊友也較慢失溫。', uName: '極光天降', uDesc: '召喚一道極光追擊首領 5 秒，期間可自由移動和攻擊。' },
+      macaroni: { name: '長冠企鵝', role: '連擊射手', badge: '金羽連射', pName: '連環命中', pDesc: '連續命中可提升射速，最多加快 50%。受擊時層數減半。', uName: '金羽流星雨', uDesc: '躍起後連續發射追蹤首領的金羽冰錐，持續 4 秒。' },
+      littleblue: { name: '小藍企鵝', role: '補給專家', badge: '買卡折扣', pName: '淘金好手', pDesc: '受擊範圍縮小 20%，磷蝦幣收入提高 32%，買卡享八五折。', uName: '聚寶漩渦', uDesc: '打擊首領，並獲得 45 枚磷蝦幣和一張卡。' },
+      yelloweyed: { name: '黃眼企鵝', role: '戰術支援', badge: '弱點追蹤', pName: '看穿弱點', pDesc: '擊中首領後，全隊對牠的傷害逐步增加，最多提升 15%。', uName: '極地共鳴', uDesc: '全隊大招充能加快，對首領的傷害提高 30%，持續 7 秒。' },
+      galapagos: { name: '加拉帕戈斯企鵝', role: '清污突擊', badge: '抗油加速', pName: '防水羽衣', pDesc: '碰油不減速，反而加速 3 秒，期間傷害提高 15%。', uName: '淨海旋流', uDesc: '捲走隊友身上的浮油和場內部分陷阱。清除得越多，傷害越高。' },
+    },
+    gears: {
+      homing_shards: { name: '追蹤冰錐', tag: '自動鎖定', desc: '一次射出六枚會追蹤目標的冰錐。' },
+      ice_hammer: { name: '破冰重錘', tag: '破盾', desc: '重擊前方目標，對護盾造成 2.6 倍傷害。' },
+      hydro_beam: { name: '高壓水炮', tag: '持續攻擊', desc: '向首領噴射高壓水柱，持續 2.6 秒。' },
+      orca_whistle: { name: '虎鯨哨', tag: '短暫無敵', desc: '召喚虎鯨躍出水面重擊目標，同時獲得 1.4 秒無敵。' },
+    },
+    cards: {
+      desperate_fury: { name: '破釜沉舟', short: '體溫 −40% · 傷害 +55%', desc: '消耗目前體溫的 40%，接下來 12 秒對首領的傷害提高 55%。' },
+      krill_flask: { name: '高能魚油瓶', short: '大招充能 +65%', desc: '立即補充 65% 大招能量。' },
+      ocean_horn: { name: '海洋號角', short: '召喚支援 · 1350 傷害', desc: '決戰時重擊首領。途中使用可讓全隊加速並獲得磷蝦幣。' },
+      rapid_reload: { name: '極速整備', short: '重置裝備 · 射速 +25%', desc: '立即重置裝備冷卻時間，射速提高 25%，持續 8 秒。' },
+      orbital_ice_cannon: { name: '極地軌道冰炮', short: '破盾 · 2400 傷害', desc: '決戰時先擊破最多 2200 點護盾，再造成 2400 點基礎傷害。' },
+      emperor_stampede: { name: '帝企鵝衝鋒', short: '全隊加速 · 2100 傷害', desc: '全隊衝鋒 10 秒，射速提高 35%。決戰時另對首領造成 2100 點基礎傷害。' },
+      group_seal: { name: '群體封印', short: '封印對手 6 秒', desc: '對方全隊 6 秒內無法使用大招和裝備。' },
+      polar_chill: { name: '極地寒流', short: '對手傷害 −35% · 8 秒', desc: '對方全隊持續失溫，傷害降低 35%，持續 8 秒。' },
+      boss_surge: { name: '生態惡化', short: '對方首領護盾 +1800', desc: '對方賽道的首領增加 1800 點護盾，並加快攻擊。' },
+      tourist_block: { name: '遊客搶拍團', short: '封路或減速 5 秒', desc: '途中關閉對方閘門。決戰時干擾對手視線和移動。' },
+      dark_slick: { name: '暗流浮油', short: '對方領先者沾油 +45%', desc: '向對方領先者潑油，降低移速和射速。防水羽衣可抵擋。' },
+      energy_siphon: { name: '能量虹吸', short: '抽走對手 35% 能量', desc: '對方每名選手失去 35% 大招能量，你恢復 20%。' },
+      absolute_zero: { name: '絕對零度', short: '減速 70% · 封印 4.5 秒', desc: '凍結對方全隊並封印大招和裝備，對方首領提前狂暴。' },
+      blacktide_meteor: { name: '黑潮隕石雨', short: '隕石雨 · 奪幣 8 秒', desc: '對方賽道落下隕石，持續 8 秒。期間可奪取對手的磷蝦幣。' },
+      aurora_ward: { name: '極光護盾', short: '反彈一張黑卡', desc: '解除封印和寒流，8 秒內反彈下一張黑卡。' },
+      warm_beacon: { name: '應急暖風站', short: '全隊體溫 +42 · 清油', desc: '全隊恢復 42 點體溫和 45 點體力，沾油度降低 50 個百分點。' },
+      rescue_kit: { name: '科考急救包', short: '自動復甦 · 體溫 +55', desc: '體溫歸零時自動恢復 55 點體溫，並獲得 2.4 秒無敵。只生效一次。' },
+      aurora_sanctuary: { name: '極光方舟', short: '恢復 75% · 無敵 4 秒', desc: '全隊恢復 75% 體溫，清除油污，無敵 4 秒，並可反彈兩張黑卡。' },
+      krill_spirit: { name: '聚靈冰核', short: '每層傷害 +3%', desc: '捕魚、擊破標靶或救助同伴可累積層數，傷害最多提高 45%。' },
+      aurora_thunder: { name: '極光雷鳴', short: '每 4 秒自動落雷', desc: '決戰時每 4 秒劈下雷電，造成 210 點基礎傷害。' },
+      card_clone: { name: '卡牌複製', short: '複製最貴的手牌', desc: '複製手中費用最高的卡。沒有手牌時優先複製上一張用過的卡。' },
+      golden_krill_storm: { name: '黃金磷蝦風暴', short: '全隊收入翻倍 12 秒', desc: '立即獲得磷蝦幣和一張高階卡。全隊磷蝦幣收入翻倍，持續 12 秒。' },
+    },
     presets: {
       epic_aces: '終極王牌流', burst: '極速核爆流', curse: '黑卡心理戰', balanced: '穩健全能流',
     },
@@ -318,7 +398,7 @@ export const RACE_I18N = {
     filterCurse: 'Purple · Curse',
     filterDefense: 'Blue · Shield',
     filterPassive: 'Green · Scale',
-    hpCap: 'Base Warmth',
+    hpCap: 'Max warmth',
     passiveTag: 'Passive',
     ultTag: 'Ultimate',
     launchReady: 'Start 3v3 vs AI',
@@ -384,14 +464,14 @@ export const RACE_I18N = {
       gentoo: { name: 'Gentoo', role: 'Lead Runner', badge: 'Wake Speed', pName: 'Slipstream Wake', pDesc: '+15% swim speed & leaves +8% speed wake for teammates.', uName: 'Hydro Torpedo', uDesc: 'Invincible aqua-rocket surge piercing the Boss.' },
       adelie: { name: 'Adélie', role: 'Clutch Bruiser', badge: 'Frost Aegis', pName: 'Iron Chill', pDesc: '-35% cold drain; up to +25% bonus DMG at low warmth.', uName: 'Aegis Resonance', uDesc: '3.5s invincible ice shell exploding for heavy shield break.' },
       chinstrap: { name: 'Chinstrap', role: 'Drift Striker', badge: 'Graze Blades', pName: 'Razor Slide', pDesc: 'Ultra-fast ice drift; grazing hazards restores stamina & coins.', uName: 'Glacial Blades', uDesc: '6 orbiting ice blades auto-firing faster while sliding.' },
-      emperor: { name: 'Emperor', role: 'Team Anchor', badge: 'Aurora Beam', pName: 'Emperor Huddle', pDesc: '+25% max warmth; halves cold drain for nearby teammates.', uName: 'Celestial Aurora', uDesc: 'Drops a 5s autonomous Aurora Pillar on the Boss.' },
+      emperor: { name: 'Emperor', role: 'Team Anchor', badge: 'Aurora Beam', pName: 'Emperor Huddle', pDesc: '+25% max warmth; nearby teammates lose warmth 45% more slowly.', uName: 'Celestial Aurora', uDesc: 'Drops a 5s autonomous Aurora Pillar on the Boss.' },
       macaroni: { name: 'Macaroni', role: 'Hyper Carry', badge: 'Crest Barrage', pName: 'Frenzy Streak', pDesc: 'Consecutive hits ramp fire rate up to +50%.', uName: 'Crest Meteor', uDesc: 'Rains dozens of homing golden meteors on the Boss.' },
       littleblue: { name: 'Little Blue', role: 'Eco Engine', badge: 'Gold Rush', pName: 'Tiny Prospector', pDesc: '-20% hitbox, +32% Krill income & 15% shop discount.', uName: 'Treasure Vortex', uDesc: 'Blasts Boss & grants +45 Krill + 1 free card.' },
-      yelloweyed: { name: 'Yellow-Eyed', role: 'Tactical Support', badge: 'Resonance', pName: 'Weakness Sight', pDesc: 'Stacks up to +15% team vulnerability on the Boss.', uName: 'Resonance Field', uDesc: '7s golden aura: faster Ult charge & +30% team DMG.' },
+      yelloweyed: { name: 'Yellow-Eyed', role: 'Tactical Support', badge: 'Resonance', pName: 'Weakness Sight', pDesc: 'Repeated hits boost team damage against the boss by up to 15%.', uName: 'Resonance Field', uDesc: '7s golden aura: faster Ult charge & +30% team DMG.' },
       galapagos: { name: 'Galápagos', role: 'Anti-Oil Assassin', badge: 'Hydro Cleanse', pName: 'Hydrophobic Coat', pDesc: 'Immune to oil slow! Oil boosts speed & +15% DMG.', uName: 'Hydro Cyclone', uDesc: 'Purges team oil & hazards into armor-piercing DMG.' },
     },
     gears: {
-      homing_shards: { name: 'Homing Shards', tag: 'Auto-Lock', desc: 'Fires 6 auto-tracking ice shards that never miss.' },
+      homing_shards: { name: 'Homing Shards', tag: 'Auto-Lock', desc: 'Fire six ice shards that follow their target.' },
       ice_hammer: { name: 'Glacial Hammer', tag: 'Shield Break', desc: 'Heavy shockwave dealing 2.6x damage to Boss shields.' },
       hydro_beam: { name: 'Hydro Cannon', tag: 'Sustained DPS', desc: '2.6s pressurized water beam melting weakened Bosses.' },
       orca_whistle: { name: 'Orca Whistle', tag: 'Invuln Slam', desc: 'Summons a breaching Orca slam + 1.4s invulnerability.' },
@@ -404,16 +484,16 @@ export const RACE_I18N = {
       orbital_ice_cannon: { name: 'Orbital Ice Cannon', short: 'ACE: 2400 DMG + Shatter Shield', desc: '[Epic Ace] 3 satellite beams deal 2400 DMG & smash 2200 shield!' },
       emperor_stampede: { name: 'Emperor Stampede', short: 'ACE: 5 Emperors 2100 DMG + Haste', desc: '[Epic Ace] 5 phantom Emperors deal 2100 DMG + 10s team haste & smash.' },
       group_seal: { name: 'Group Seal', short: 'Seal rival Ults & Gear 6s', desc: 'Blocks rival team Ults and Gear for 6 seconds.' },
-      polar_chill: { name: 'Polar Chill', short: 'Rivals -35% DMG & Freeze 8s', desc: 'Blizzard lowers rival DPS by 35% and drains warmth.' },
+      polar_chill: { name: 'Polar Chill', short: 'Rivals −35% damage for 8s', desc: 'Blizzard lowers rival DPS by 35% and drains warmth.' },
       boss_surge: { name: 'Eco Hazard', short: '+1800 Rival Boss Shield', desc: 'Adds 1800 shield to rival Boss and speeds up attacks.' },
       tourist_block: { name: 'Tourist Crowd', short: 'Shut Rival Gates / Slow 5s', desc: 'Closes rival gates or slows rivals by 25% for 5s.' },
-      dark_slick: { name: 'Dark Oil Slick', short: 'Oil Rival Leader 6s', desc: 'Coats rival leader with +45% slowing crude oil.' },
+      dark_slick: { name: 'Dark Oil Slick', short: 'Rival leader +45% oil', desc: 'Coats rival leader with +45% slowing crude oil.' },
       energy_siphon: { name: 'Energy Siphon', short: 'Steal 35% Rival Ult', desc: 'Drains 35% Ult from all rivals & restores 20% to you.' },
       absolute_zero: { name: 'Absolute Zero', short: 'ACE CURSE: -70% Speed & Seal 4.5s', desc: '[Epic Curse] Freezes rivals (-70% speed, sealed 4.5s) & enrages rival Boss.' },
       blacktide_meteor: { name: 'Blacktide Meteor', short: 'ACE CURSE: 8s Meteors + Steal Krill', desc: '[Epic Curse] 8s dark oil meteors on rivals while stealing Krill every second.' },
       aurora_ward: { name: 'Aurora Ward', short: 'Reflect Next Curse (8s)', desc: 'Cleanses debuffs & reflects the next rival curse card.' },
       warm_beacon: { name: 'Warm Beacon', short: 'Team +42 HP & Clean Oil', desc: 'Restores 42 warmth, 45 stamina & scrubs 50% oil team-wide.' },
-      rescue_kit: { name: 'Rescue Kit', short: 'Passive: Auto-Revive Once', desc: 'Passive protection: auto-revives with 55 warmth & invuln.' },
+      rescue_kit: { name: 'Rescue Kit', short: 'Revive once · +55 warmth', desc: 'Revive once with 55 warmth and 2.4 seconds of invulnerability.' },
       aurora_sanctuary: { name: 'Aurora Sanctuary', short: 'ACE: +75% HP + 4s Invuln + 2x Ward', desc: '[Epic Ace] Restores 75% team HP, 4s invuln & reflects 2 curses!' },
       krill_spirit: { name: 'Krill Spirit', short: 'Passive: +3% DMG per Fish/Target', desc: 'Permanent scaling up to +45% Boss damage.' },
       aurora_thunder: { name: 'Aurora Thunder', short: 'Passive: Auto-Bolt Boss / 4s', desc: 'Strikes Boss for 210 damage every 4s automatically.' },
@@ -432,4 +512,22 @@ export function getEcoFact(index, lang) {
   const code = normalizeRaceLang(lang);
   const item = RACE_ECO_FACTS[Math.abs(index) % RACE_ECO_FACTS.length];
   return item[code] || item['zh-Hans'];
+}
+
+// Highlight labels in older replays were recorded in Simplified Chinese.
+// Keep the original file readable when watching in a different language.
+export function replayMarkerLabel(h, lang) {
+  const code=normalizeRaceLang(lang);
+  const red=h.label?.startsWith('红队') || h.label?.startsWith('紅隊');
+  const blue=h.label?.startsWith('蓝队') || h.label?.startsWith('藍隊');
+  const i=code==='en'?2:code==='zh-Hant'?1:0;
+  const team=blue?['蓝队','藍隊','Blue'][i]:red?['红队','紅隊','Red'][i]:'';
+  const events={
+    boss:['进入决战','進入決戰','Boss fight'],
+    weak:['击破护盾','擊破護盾','Shield broken'],
+    ace:['打出王牌','打出王牌','Ace played'],
+    airdrop:['夺得空投','奪得空投','Airdrop claimed'],
+  };
+  if(!Object.hasOwn(events,h.kind))return h.label;
+  return (team ? team+' · ' : '') + events[h.kind][i];
 }
