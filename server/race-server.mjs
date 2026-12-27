@@ -113,6 +113,12 @@ function attachWsClient(socket, onMessage, onClose) {
     }
   });
 
+  // Reverse proxies may forward a TCP FIN without a WebSocket close frame.
+  // HTTP upgrades allow a half-open socket, so release its seat on end too.
+  socket.on('end', () => {
+    if (!closed) { closed=true; onClose(); }
+    socket.end();
+  });
   socket.on('close', () => { if (!closed) { closed = true; onClose(); } });
   socket.on('error', () => { if (!closed) { closed = true; onClose(); } });
   return client;
@@ -418,7 +424,7 @@ export function createRaceServer({ port = Number(process.env.PORT || 8787), host
         origin !== 'https://koukou13661057977-sketch.github.io')) {
       socket.destroy(); return;
     }
-    socket.setTimeout(45000, () => socket.destroy());
+    socket.setTimeout(16000, () => socket.destroy());
     socket.setNoDelay(true);
     const accept = crypto.createHash('sha1').update(key + WS_GUID).digest('base64');
     socket.write(
@@ -448,6 +454,11 @@ export function createRaceServer({ port = Number(process.env.PORT || 8787), host
       }
       if (['quick_match','create_room'].includes(msg.type) && rooms.size + queue.length >= 32)
         return ses.ws.send({type:'error',message:'服务器已满'});
+      if (msg.type==='leave_lobby') {
+        if (rooms.get(ses.roomCode)?.status==='lobby') leaveRoom(ses);
+        removeFromQueue(ses.id);
+        return;
+      }
       if(lobbyOps.has(msg.type))return handleLobby(ses,msg);
       if (rooms.get(ses.roomCode)?.status==='playing' &&
           !['ping','input','action'].includes(msg.type)) return;
