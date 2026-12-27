@@ -15,7 +15,7 @@ import {
 } from './race-sim.js?v=4.0.0-release2';
 import {createReplayRecorder,createReplayPlayer,REPLAY_FIXED_DT} from './race-replay.js?v=4.0.0-release2';
 import {createRaceScene} from './race-scene.js?v=4.0.0-release';
-import {createRaceUI} from './race-ui.js?v=4.0.0-room';
+import {createRaceUI} from './race-ui.js?v=4.0.0-room2';
 import {createRaceAudio} from './race-audio.js?v=4.0.0-release';
 
 const cache=new Map();

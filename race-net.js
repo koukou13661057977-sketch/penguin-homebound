@@ -171,6 +171,7 @@ export function createRaceNetClient({ onStatus, onRoom, onMatchStart, onSnapshot
   }
 
   function disconnect() {
+    if(state==='lobby') send({type:'leave_lobby'});
     resumeToken = null;resumeUntil = 0;playerId = null;
     roomCode = null;
     if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }

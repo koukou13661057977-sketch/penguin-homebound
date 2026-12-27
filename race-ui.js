@@ -12,7 +12,7 @@ import { RACE_MAPS, BOSS_ARENA_START } from './race-map.js?v=4.0.0-release';
 import { getRaceLocale, getEcoFact, RACE_ECO_FACTS, replayMarkerLabel } from './race-i18n.js?v=4.0.0-release2';
 import { createWaitingRoom } from './race-wait.js?v=4.0.0-room';
 import qrcode from './qrcode.js';
-import { createRaceNetClient } from './race-net.js?v=4.0.0-room';
+import { createRaceNetClient } from './race-net.js?v=4.0.0-room2';
 import { createRaceAccountStore } from './race-store.js?v=4.0.0-release2';
 import { validateReplayData } from './race-replay.js?v=4.0.0-release2';
 import { getTutorialCopy } from './race-tutorial.js?v=4.0.0-release';
@@ -1296,6 +1296,9 @@ export function createRaceUI({
   });
   lobby.querySelector('#rl-server-url').oninput = e => { leaveRoom();serverUrlVal = e.target.value;updateOnlineStatusDom(); };
   lobby.querySelector('#rl-room-code').oninput = e => { roomCodeVal = e.target.value.toUpperCase();updateOnlineStatusDom(); };
+  window.addEventListener('pagehide',()=>{
+    if(lobby.open&&!inRoomMatch&&(netRoom||pending))leaveRoom();
+  });
   const invite=document.createElement('dialog');
   invite.id='room-invite';
   invite.innerHTML='<strong></strong><img alt="QR"><input readonly aria-label="URL"><button class="rl-net-btn accent"></button><button class="rl-net-btn"></button>';
@@ -1304,7 +1307,7 @@ export function createRaceUI({
   lobby.querySelector('#rl-share').onclick=()=>{
     if(!netRoom)return;
     const url=new URL('https://koukou13661057977-sketch.github.io/penguin-homebound/');
-    url.search=new URLSearchParams({v:'4.0.0-room',mode:'normal',lang:curLang()==='zh-Hans'?'zh':curLang(),room:netRoom.code});
+    url.search=new URLSearchParams({v:'4.0.0-room2',mode:'normal',lang:curLang()==='zh-Hans'?'zh':curLang(),room:netRoom.code});
     const qr=qrcode(0,'M');qr.addData(url.href);qr.make();
     invite.querySelector('strong').textContent=netRoom.code;
     invite.querySelector('img').src=qr.createDataURL(6,24);
