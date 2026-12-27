@@ -1,0 +1,11 @@
+services:
+  - type: web
+    name: blue-planet-3v3
+    runtime: node
+    region: singapore
+    plan: free
+    branch: rooms
+    buildCommand: node --version
+    startCommand: node server/race-server.mjs
+    healthCheckPath: /health
+    autoDeployTrigger: off
