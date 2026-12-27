@@ -12,9 +12,12 @@ import crypto from 'node:crypto';
 import {
   createRaceMatch, advanceRoom, serializeRaceSnapshot,
 } from '../dist/race-sim.js';
-import { RACE_DECK_PRESETS, validateDeck } from '../dist/race-cards.js';
-import { RACE_PENGUINS, RACE_GEARS, RACE_BOSSES } from '../dist/race-roster.js';
+import { RACE_DECK_PRESETS, validateDeck, DECK_SIZE } from '../dist/race-cards.js';
+import { RACE_PENGUINS, RACE_GEARS, getBossPoolForMap } from '../dist/race-roster.js';
 import { RACE_MAPS } from '../dist/race-map.js';
+
+const lobbyOps=new Set(['change_loadout','change_team','change_match','start_match','request_swap','answer_swap','cancel_swap']);
+const validBoss=(mapId,bossId)=>RACE_MAPS.some(m=>m.id===mapId)&&getBossPoolForMap(mapId).some(b=>b.id===bossId);
 
 function cleanLoadout(data) {
   return {
@@ -141,6 +144,8 @@ export function createRaceServer({ port = Number(process.env.PORT || 8787), host
       mapId: room.mapId,
       bossId: room.bossId,
       status: room.status,
+      waitingRoom: true,
+      swaps: [...room.swaps].map(({from,to})=>({from,to})),
       players: room.slots.map(s => ({
         playerId: s.playerId,
         name: s.name,
@@ -149,6 +154,7 @@ export function createRaceServer({ port = Number(process.env.PORT || 8787), host
         species: s.loadout.species,
         gear: s.loadout.gear,
         connected: s.connected,
+        lastEdit: s.lastEdit || 0,
       })),
     };
   }
@@ -158,6 +164,92 @@ export function createRaceServer({ port = Number(process.env.PORT || 8787), host
       const ses = clients.get(sl.playerId);
       if (ses?.ws && sl.connected) ses.ws.send(msg);
     }
+  }
+
+  function updateLobby(room) {
+    broadcastRoom(room,{type:'room_state',room:publicRoom(room)});
+  }
+
+  function clearSwaps(room,id) {
+    for(const swap of room.swaps) {
+      if(id && id!==swap.from && id!==swap.to) continue;
+      clearTimeout(swap.timer);
+      room.swaps.delete(swap);
+    }
+  }
+
+  function handleLobby(ses,msg) {
+    const fail = message=>ses.ws.send({type:'error',message});
+    const room=rooms.get(ses.roomCode);
+    const self=room?.slots.find(s=>s.playerId===ses.id);
+    if(!self?.connected)return fail('请先加入房间');
+    if(room.status!=='lobby')return fail('该房间对局已开始');
+    const host=room.hostId===ses.id;
+    const lastEdit=Number.isSafeInteger(msg.editId)&&msg.editId>0?msg.editId:0;
+    switch(msg.type){
+      case 'start_match':
+        if(!host)return fail('仅房主可操作');
+        return startRoomMatch(room);
+      case 'change_match': {
+        if(!host)return fail('仅房主可操作');
+        const {mapId,bossId=null}=msg;
+        if(mapId!=='random'&&!RACE_MAPS.some(m=>m.id===mapId))return fail('地图无效');
+        if(bossId!==null&&!validBoss(mapId,bossId))return fail('首领与地图不匹配');
+        room.mapId=mapId;
+        room.bossId=bossId;
+        self.lastEdit=lastEdit;
+        break;
+      }
+      case 'change_loadout': {
+        const {species,gear,deck=self.loadout.deck}=msg.loadout||{};
+        if(!RACE_PENGUINS.some(p=>p.id===species)||!RACE_GEARS.some(g=>g.id===gear))
+          return fail('角色或装备无效');
+        if(!Array.isArray(deck)||deck.length!==DECK_SIZE||validateDeck(deck).some((v,i)=>v!==deck[i]))
+          return fail('卡组无效');
+        ses.loadout=self.loadout={species,gear,deck};
+        self.lastEdit=lastEdit;
+        break;
+      }
+      case 'change_team': {
+        const {teamId}=msg;
+        if(!['blue','red'].includes(teamId))return fail('队伍无效');
+        if(teamId===self.teamId)break;
+        const slotIndex=[0,1,2].find(i=>!room.slots.some(s=>s.teamId===teamId&&s.slotIndex===i));
+        if(slotIndex===undefined)return fail('目标队伍已满');
+        clearSwaps(room,ses.id);
+        Object.assign(self,{teamId,slotIndex});
+        break;
+      }
+      case 'request_swap': {
+        const other=room.slots.find(s=>s.playerId===msg.playerId);
+        if(!other||other.teamId===self.teamId)return fail('换位请求已失效');
+        const pair=[ses.id,other.playerId];
+        if([...room.swaps].some(r=>pair.includes(r.from)||pair.includes(r.to)))return fail('已有换位请求');
+        const req={from:ses.id,to:other.playerId};
+        room.swaps.add(req);
+        req.timer=setTimeout(()=>{
+          if(room.swaps.delete(req))updateLobby(room);
+        },25000);
+        req.timer.unref?.();
+        break;
+      }
+      case 'answer_swap': {
+        const req=[...room.swaps].find(r=>r.from===msg.playerId&&r.to===ses.id);
+        const other=room.slots.find(s=>s.playerId===msg.playerId);
+        if(!req||!other||typeof msg.accept!=='boolean')return fail('换位请求已失效');
+        clearSwaps(room,ses.id);
+        if(msg.accept){
+          [self.teamId,other.teamId]=[other.teamId,self.teamId];
+          [self.slotIndex,other.slotIndex]=[other.slotIndex,self.slotIndex];
+        }
+        break;
+      }
+      case 'cancel_swap':
+        clearSwaps(room,ses.id);
+        break;
+      default:return;
+    }
+    updateLobby(room);
   }
 
   function removeFromQueue(playerId) {
@@ -171,6 +263,7 @@ export function createRaceServer({ port = Number(process.env.PORT || 8787), host
     ses.roomCode = null;
     if (!room) return;
     if (room.status === 'lobby') {
+      clearSwaps(room,ses.id);
       room.slots = room.slots.filter(s => s.playerId !== ses.id);
       if (!room.slots.length) {
         rooms.delete(room.code);
@@ -200,9 +293,9 @@ export function createRaceServer({ port = Number(process.env.PORT || 8787), host
       code,
       hostId: ses.id,
       mapId: RACE_MAPS.some(m=>m.id===mapId) ? mapId : 'random',
-      bossId: RACE_BOSSES.some(b=>b.id===bossId) ? bossId : null,
+      bossId: validBoss(mapId,bossId) ? bossId : null,
       status: 'lobby', // 'lobby' | 'playing' | 'ended'
-      slots: [],
+      slots: [], swaps: new Set(),
       sim: null,
       inputs: new Map(), actions: [], history: [], tick: 0,
       timer: null,
@@ -239,6 +332,7 @@ export function createRaceServer({ port = Number(process.env.PORT || 8787), host
 
   function startRoomMatch(room) {
     if (!room || room.status !== 'lobby') return;
+    clearSwaps(room);
     room.status = 'playing';
     const seed = crypto.randomInt(1, 0x7fffffff);
     const config = {
@@ -354,6 +448,7 @@ export function createRaceServer({ port = Number(process.env.PORT || 8787), host
       }
       if (['quick_match','create_room'].includes(msg.type) && rooms.size + queue.length >= 32)
         return ses.ws.send({type:'error',message:'服务器已满'});
+      if(lobbyOps.has(msg.type))return handleLobby(ses,msg);
       if (rooms.get(ses.roomCode)?.status==='playing' &&
           !['ping','input','action'].includes(msg.type)) return;
       if (msg.type === 'ping') {
@@ -408,9 +503,6 @@ export function createRaceServer({ port = Number(process.env.PORT || 8787), host
         };
         if (queue.length>=6) match();
         else setTimeout(match,3500).unref?.();
-      } else if (msg.type === 'start_match') {
-        const room = rooms.get(ses.roomCode);
-        if (room && room.hostId === ses.id) startRoomMatch(room);
       } else if (msg.type === 'input') {
         const room = rooms.get(ses.roomCode);
         if (room && room.status === 'playing' && room.slots.some(s=>s.playerId===ses.id && s.connected)) {
@@ -443,7 +535,7 @@ export function createRaceServer({ port = Number(process.env.PORT || 8787), host
       });
     },
     stop() {
-      for (const room of rooms.values()) if (room.timer) clearInterval(room.timer);
+      for (const room of rooms.values()) { clearSwaps(room); if (room.timer) clearInterval(room.timer); }
       rooms.clear();queue.length=0;tokens.clear();
       for (const ses of clients.values()) ses.ws?.close();
       clients.clear();
