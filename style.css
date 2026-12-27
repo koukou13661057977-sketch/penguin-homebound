@@ -1782,3 +1782,13 @@ body.has-touch .race-touch-controls,body.force-race-touch .race-touch-controls{d
 .race-result .race-result-actions{align-items:center}
 .race-result .race-result-actions button{display:inline-flex;align-items:center;justify-content:center;min-height:44px;height:auto;margin:0!important;line-height:1.25}
 @media(max-width:520px){.race-result .race-result-actions button{flex:1 0 26%;min-height:46px}}
+
+.rl-online-bar [hidden]{display:none!important}
+.rl-online-bar:has(#rl-server-url[hidden]) #rl-net-create{grid-column:1/-1}
+#room-invite{background:#08324b;color:white;border:1px solid #8bdfea;border-radius:22px;text-align:center;width:min(310px,90vw);padding:18px;max-height:94dvh;overflow:auto}
+#room-invite::backdrop{background:#02101dcc}
+#room-invite strong{font:700 24px monospace;letter-spacing:.16em}
+#room-invite img{display:block;margin:12px auto;width:min(100%,46dvh);border-radius:10px;image-rendering:pixelated}
+#room-invite input{display:block;width:100%;margin:10px 0;background:#062139;color:#b7eaff;border:0;padding:8px}
+#room-invite button{margin:4px}
+#race-link-state.net-ok{top:auto!important;bottom:env(safe-area-inset-bottom,0);padding:2px 8px!important;font:11px monospace;color:#abefdc!important;pointer-events:none}

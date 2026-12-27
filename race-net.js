@@ -45,7 +45,7 @@ export function createRaceNetClient({ onStatus, onRoom, onMatchStart, onSnapshot
       }
       cleanupSocket();
       if (reconnectTimer) { clearTimeout(reconnectTimer); reconnectTimer = null; }
-      if (!resuming) { resumeUntil=0;resumeToken=null;roomCode=null;playerId=null; }
+      if (!resuming) { rttMs=0;resumeUntil=0;resumeToken=null;roomCode=null;playerId=null; }
       serverUrl = String(url || '').trim();
       if (!/^wss?:\/\//i.test(serverUrl)) {
         const err = new Error('服务器地址需以 ws:// 或 wss:// 开头');
@@ -73,13 +73,14 @@ export function createRaceNetClient({ onStatus, onRoom, onMatchStart, onSnapshot
           else setState('error', '连接超时，请确认房间服已启动');
           reject(new Error('Connection timeout'));
         }
-      }, 6000);
+      }, resuming ? 6000 : 12000);
 
       ws.onopen = () => {
         clearTimeout(timeout);rejectPending=null;
         if (!settled) { settled = true; resolve(true); }
         send({ type: 'hello', playerName, loadout, resumeToken });
         setState('lobby', '已连接房间服');
+        send({ type:'ping', t:Date.now() });
         pingTimer = setInterval(() => send({ type: 'ping', t: Date.now() }), 3000);
       };
 

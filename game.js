@@ -15,7 +15,7 @@ import {
 } from './race-sim.js?v=4.0.0-release2';
 import {createReplayRecorder,createReplayPlayer,REPLAY_FIXED_DT} from './race-replay.js?v=4.0.0-release2';
 import {createRaceScene} from './race-scene.js?v=4.0.0-release';
-import {createRaceUI} from './race-ui.js?v=4.0.0-release2';
+import {createRaceUI} from './race-ui.js?v=4.0.0-lobby';
 import {createRaceAudio} from './race-audio.js?v=4.0.0-release';
 
 const cache=new Map();
@@ -1027,5 +1027,8 @@ function loop(now){
 }
 try{markActivity();syncBoothLayout();scene=createScene($('world'),{...settings,world:activeWorld()});applySettings();refreshMenu();
  document.querySelectorAll('#intro[inert],.top-actions[inert]').forEach(el=>el.removeAttribute('inert'));
- addEventListener('resize',()=>{scene.resize();raceScene?.resize();});requestAnimationFrame(loop);}catch(err){console.error(err);$('error').classList.remove('hidden');$('start').disabled=true;$('continue').disabled=true;}
+ addEventListener('resize',()=>{scene.resize();raceScene?.resize();});requestAnimationFrame(loop);
+ const invitation=entryParams.get('room')?.toUpperCase();
+ if(location.protocol==='https:'&&/^[A-Z0-9]{6}$/.test(invitation||''))raceUI?.openLobby(invitation);
+ }catch(err){console.error(err);$('error').classList.remove('hidden');$('start').disabled=true;$('continue').disabled=true;}
 
