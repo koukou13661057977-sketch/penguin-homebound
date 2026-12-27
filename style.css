@@ -1792,3 +1792,181 @@ body.has-touch .race-touch-controls,body.force-race-touch .race-touch-controls{d
 #room-invite input{display:block;width:100%;margin:10px 0;background:#062139;color:#b7eaff;border:0;padding:8px}
 #room-invite button{margin:4px}
 #race-link-state.net-ok{top:auto!important;bottom:env(safe-area-inset-bottom,0);padding:2px 8px!important;font:11px monospace;color:#abefdc!important;pointer-events:none}
+
+/* Pre-race room. Pin invitations and launch while short screens scroll the roster. */
+#rw-room{position:relative;height:100%;isolation:isolate;background:linear-gradient(#08223a,#061828 65%,#052334);color:#f2fdff;--gap:clamp(9px,1.8vh,18px)}
+.rw-view{position:absolute;inset:0 0 auto;height:min(56vh,510px);pointer-events:none;z-index:-1;overflow:hidden}
+.rw-view svg{width:100%;height:100%;display:block}
+.rw-view:after{content:'';position:absolute;inset:0;background:linear-gradient(#05162ae8,transparent 60%,#061828)}
+.rw-wrap{display:flex;flex-direction:column;max-width:1100px;height:100%;margin:auto;padding:max(12px,env(safe-area-inset-top)) max(20px,env(safe-area-inset-right)) max(14px,env(safe-area-inset-bottom)) max(20px,env(safe-area-inset-left));gap:var(--gap)}
+.rw-heading,.rw-bottom,.rw-tools,.rw-title,.rw-team-head,.rw-picker,.rw-notify,.rw-seat,.rw-name{display:flex;align-items:center;gap:10px}
+.rw-heading,.rw-bottom,.rw-team-head{justify-content:space-between}
+.rw-title h2{font-size:clamp(19px,2.3vw,27px);margin:0;color:white;outline:none;letter-spacing:.02em}
+.rw-emblem{background:#8cf7ea;color:#082638;padding:3px 10px;border-radius:6px;font:bold italic 18px/1.15 system-ui;transform:skewX(-8deg)}
+.rw-code{display:flex;align-items:center;gap:9px}
+.rw-code:before{content:'';width:8px;height:8px;background:#6bfed0;border-radius:50%;box-shadow:0 0 12px #78ffda}
+.rw-code #rl-net-status{color:#ebfcff;font:700 16px/1.4 monospace;white-space:pre;letter-spacing:.035em}
+.rw-tools .rl-net-btn{min-height:38px;font-size:14px;font-weight:bold;background:#09273fe8;color:#d5f8ff;border:1px solid #acdcee66}
+.rw-tools #rl-share{background:#b4fcf0;border-color:transparent;color:#073041}
+.rw-scroll{flex:1;display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:contain;gap:var(--gap);justify-content:safe center;min-height:0;scrollbar-width:thin;scrollbar-color:#8bdce644 transparent}
+.rw-pair{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap);flex:none}
+.rw-picker,.rw-team{background:#082436ed;border:1px solid #8ad9ed54;border-radius:17px;min-width:0;padding:clamp(10px,1.7vh,18px)}
+.rw-picker{gap:16px;background:linear-gradient(112deg,#113b54f7,#082033f7)}
+.rw-picker:focus-within{border-color:#87fcef;box-shadow:inset 0 0 0 1px #98ffee}
+.rw-picker .rw-icon{width:clamp(42px,8vh,72px);flex:none}
+.rw-picker svg,.rw-portrait svg{width:100%;height:auto;display:block}
+.rw-label,.rw-field small{font-size:13px;color:#a2efec;font-weight:650;line-height:1.3}
+.rw-field{display:flex;flex-direction:column;min-width:0;flex:1}
+.rw-field small{color:#b2cddb;font-weight:500}
+.rw-field select{display:block;width:100%;font-family:inherit;font-weight:800;font-size:clamp(16px,1.6vw,20px);border:0;background:transparent;color:white;cursor:pointer;min-height:36px;padding:0;outline:0;text-overflow:ellipsis}
+.rw-field select:disabled{opacity:1;cursor:default;appearance:none;-webkit-text-fill-color:white}
+.rw-field option{color:white;background:#0d3048;font-size:16px}
+.rw-team{--tone:#73d6ff;--rgb:61,177,255;display:flex;flex-direction:column;gap:9px;background:linear-gradient(165deg,#114971f7,#081f37f5 80%);border-color:rgba(var(--rgb),.54)}
+.rw-team.rw-red{--tone:#ff9b9f;--rgb:255,101,107;background:linear-gradient(195deg,#703645f7,#261d32f5 80%)}
+.rw-team-head h3{color:var(--tone);font-size:20px;margin:0;display:flex;align-items:center;gap:10px}
+.rw-team-head h3:before{content:'';height:18px;width:5px;border-radius:4px;background:currentColor;transform:skew(-12deg)}
+.rw-team-head small{font:700 14px monospace;color:#fff}
+.rw-team button,.rw-notify button{border-radius:9px;min-height:36px;padding:5px 18px;font-size:14px;background:var(--tone,#a7ffef);color:#051928;font-weight:750}
+.rw-team button:disabled{color:var(--tone);background:#020e2244;opacity:1}
+.rw-team button[aria-pressed=true]{background:transparent;padding-right:4px}
+.rw-seats{display:grid;grid-template-rows:repeat(3,1fr);gap:8px}
+.rw-seat{border-radius:11px;min-height:clamp(60px,9.2vh,96px);padding:8px 12px;min-width:0;background:#03122592;border:1px solid #ffffff2b}
+.rw-seat.rw-mine{border-color:var(--tone);background:rgba(var(--rgb),.19)}
+.rw-seat.rw-empty{background:#03122547;color:#c7dae1b8;border:1px dashed rgba(var(--rgb),.48);font-size:14px}
+.rw-portrait,.rw-plus{display:block;flex:none;width:clamp(39px,6.4vh,62px);text-align:center;font-size:22px}
+.rw-member{min-width:0;flex:1}
+.rw-name{font-size:clamp(15px,1.5vw,19px);font-weight:bold;gap:6px}
+.rw-alias,.rw-details{overflow:hidden;text-overflow:ellipsis;white-space:nowrap;display:block;min-width:0}
+.rw-host,.rw-you{font-size:11px;flex:none;color:#ffd788;background:#55391f;padding:2px 5px;border-radius:5px}
+.rw-you{background:var(--tone);color:#072035}
+.rw-details{margin-top:3px;font-size:14px;color:#e4f5fc}
+.rw-team .rw-swap{font-size:13px;padding:6px 10px;flex:none}
+.rw-notify{background:#173f53;color:#fff;border:1px solid #67e6cd;justify-content:center;flex-wrap:wrap;border-radius:12px;padding:8px;font-size:14px;overflow-wrap:anywhere}
+.rw-notify button+button{background:#112636;color:#d9ebf6}
+.rw-warning{color:#ffde8a}
+.rw-bottom{color:#bcdfef;font-size:14px}
+#rw-room .race-launch-btn{min-height:46px;width:min(46%,320px)!important;margin:0;min-width:0}
+#rw-room .race-launch-btn:disabled{opacity:1;background:#164359;color:#bce1ed;box-shadow:none}
+@media(max-width:760px){
+ #rw-room{--gap:8px}
+ .rw-wrap{padding-inline:max(9px,env(safe-area-inset-left)) max(9px,env(safe-area-inset-right))}
+ .rw-heading{flex-wrap:wrap;gap:7px}
+ .rw-title h2{font-size:17px}
+ .rw-tools,.rw-title{gap:6px}
+ .rw-emblem{font-size:14px;padding:4px 7px}
+ .rw-tools .rl-net-btn{font-size:13px;padding:6px 9px;min-height:36px}
+ .rw-code{order:3;justify-content:center;width:100%}
+ .rw-code #rl-net-status{font-size:14px}
+ .rw-picker,.rw-team{padding:8px;border-radius:13px;gap:6px}
+ .rw-team-head,.rw-team-head h3{gap:5px;font-size:16px}
+ .rw-team-head button,.rw-team .rw-swap{font-size:12px;padding:4px 8px;min-height:32px}
+ .rw-team-head small{font-size:12px}
+ .rw-seat{gap:5px;padding:6px;min-height:62px}
+ .rw-details{white-space:normal;font-size:12px;overflow-wrap:anywhere}
+ .rw-name{gap:3px;font-size:14px}
+ .rw-portrait,.rw-plus{width:34px}
+ .rw-label,.rw-field small{font-size:11px}
+ .rw-picker .rw-icon{width:36px}
+ .rw-field select{font-size:16px}
+ .rw-bottom{font-size:12px}
+ #rw-room .race-launch-btn{font-size:14px!important;padding:10px 5px!important}
+ .rw-notify{gap:5px;padding:5px;font-size:12px}
+ .rw-notify button{padding:5px 10px}
+}
+@media(max-width:540px){
+ .rw-picker{position:relative}
+ .rw-picker .rw-icon{position:absolute;width:27px;top:5px;right:7px}
+ .rw-label{min-height:24px;padding-right:25px;display:flex;align-items:center}
+ .rw-field select{min-height:34px;font-size:15px}
+ .rw-seat{flex-wrap:wrap;gap:4px;align-content:center;position:relative;min-height:79px}
+ .rw-member{flex:1 0 100%}
+ .rw-name{padding-left:31px;min-height:26px}
+ .rw-host,.rw-you{font-size:10px;padding:1px 3px}
+ .rw-team .rw-swap{width:100%;min-height:32px}
+ .rw-seat:not(.rw-empty){display:grid;grid-template-columns:26px minmax(0,1fr);align-items:center}
+ .rw-member{display:contents}
+ .rw-member .rw-name{padding:0}
+ .rw-portrait{width:26px}
+ .rw-details,.rw-swap{grid-column:1/-1}
+ .rw-details{line-height:1.24}
+ .rw-seat.rw-empty{font-size:12px;justify-content:center}
+ .rw-plus{width:auto}
+ .rw-team-head h3:before{display:none}
+}
+@media(max-height:640px){
+ #rw-room{--gap:6px}
+ .rw-wrap{padding-block:max(4px,env(safe-area-inset-top)) max(4px,env(safe-area-inset-bottom))}
+ .rw-heading{flex-wrap:nowrap}
+ .rw-code{order:0;width:auto}
+ .rw-title h2{font-size:16px}
+ .rw-field small,.rw-heading .rw-emblem{display:none}
+ .rw-picker,.rw-team{padding:6px}
+ .rw-picker .rw-icon{width:32px}
+ .rw-field select{min-height:29px;font-size:15px}
+ .rw-team-head button,.rw-team .rw-swap,.rw-tools .rl-net-btn{min-height:30px;padding:3px 8px}
+ .rw-seat{min-height:46px;padding:4px 6px}
+ .rw-seats,.rw-team{gap:4px}
+ .rw-seat .rw-portrait,.rw-plus{width:24px}
+ .rw-name{font-size:13px}
+ .rw-details{font-size:11px;margin-top:0}
+ #rw-room .race-launch-btn{min-height:36px;padding:6px!important}
+}
+@media(max-height:640px) and (max-width:640px){
+ .rw-title{display:none}
+ .rw-code #rl-net-status{font-size:12px;letter-spacing:0}
+ .rw-code{gap:4px}
+ .rw-tools .rl-net-btn{font-size:11px;padding:4px 5px}
+ .rw-team-head button{font-size:11px}
+ .rw-picker .rw-icon{width:20px}
+}
+
+.rw-title h2{font-family:'Segoe UI','Microsoft YaHei',sans-serif;font-weight:800}
+.rw-seats{flex:1}
+.rw-seat{min-width:0}
+.rw-picker .rw-field,.rw-team{min-width:0}
+.rw-notify>span{max-width:100%}
+@media(max-width:540px){
+ .rw-seat{min-height:74px}
+ .rw-team{padding:6px}
+ .rw-name{flex-wrap:wrap;row-gap:1px}
+ .rw-alias{max-width:100%;font-size:13px}
+ .rw-details{margin-top:0;align-self:start}
+ .rw-seat.rw-empty{align-content:center}
+ .rw-team-head button[aria-pressed=true]{padding-left:0}
+}
+@media(max-height:450px) and (min-width:541px){
+ #rw-room{--gap:4px}
+ .rw-title h2{font-size:16px}
+ .rw-field{position:relative}
+ .rw-field select{min-height:24px;font-size:14px}
+ .rw-field .rw-label{font-size:11px}
+ .rw-picker{padding:3px 8px;gap:8px}
+ .rw-team{padding:4px 7px;gap:3px}
+ .rw-team-head h3{font-size:15px}
+ .rw-team button,.rw-team .rw-swap{min-height:28px;padding:3px 9px;font-size:12px}
+ .rw-heading .rl-net-btn{min-height:30px;font-size:12px}
+ .rw-seat{min-height:39px;padding:3px 7px}
+ .rw-details{line-height:1.1}
+ .rw-name{line-height:1.15}
+ .rw-notify{padding:2px}
+ .rw-notify button{min-height:28px}
+}
+@media(max-width:368px){
+ .rw-label{font-size:10.5px}
+ .rw-field select{font-size:13px}
+ .rw-heading .rw-code{flex:1}
+ .rw-tools .rl-net-btn{padding:4px 6px}
+ .rw-team-head h3{font-size:14px}
+ .rw-team-head small{font-size:11px}
+ .rw-team-head button{font-size:11px;padding-inline:4px}
+ .rw-seat .rw-portrait{width:24px}
+ .rw-seat:not(.rw-empty){grid-template-columns:24px minmax(0,1fr)}
+ .rw-team .rw-seat{padding:4px}
+}
+@media(max-width:420px) and (max-height:640px){
+ .rw-heading{gap:2px}
+ .rw-heading .rw-tools{gap:3px}
+ .rw-heading .rw-code{flex:none}
+ .rw-heading .rw-code #rl-net-status{font-size:11px;white-space:normal}
+ .rw-team-head h3{gap:3px}
+}

@@ -10,8 +10,9 @@ import { CARD_CATEGORIES, RACE_CARDS, CARD_BY_ID, RACE_DECK_PRESETS, DECK_SIZE, 
 import { getCardArtSVG, getSkillArtSVG, getBossPortraitSVG, getPenguinAvatarSVG } from './race-art.js?v=4.0.0-release';
 import { RACE_MAPS, BOSS_ARENA_START } from './race-map.js?v=4.0.0-release';
 import { getRaceLocale, getEcoFact, RACE_ECO_FACTS, replayMarkerLabel } from './race-i18n.js?v=4.0.0-release2';
+import { createWaitingRoom } from './race-wait.js?v=4.0.0-room';
 import qrcode from './qrcode.js';
-import { createRaceNetClient } from './race-net.js?v=4.0.0-lobby';
+import { createRaceNetClient } from './race-net.js?v=4.0.0-room';
 import { createRaceAccountStore } from './race-store.js?v=4.0.0-release2';
 import { validateReplayData } from './race-replay.js?v=4.0.0-release2';
 import { getTutorialCopy } from './race-tutorial.js?v=4.0.0-release';
@@ -78,7 +79,7 @@ export function createRaceUI({
   const cloud = 'wss://blue-planet-3v3.onrender.com';
   let serverUrlVal = securePage ? cloud : 'ws://localhost:8787';
   let attempt = null, pending = '', latency = '';
-  let inRoomMatch=false;
+  let inRoomMatch=false, matching=false;
   const words = (cn,hk,en)=>curLang()==='en'?en:curLang()==='zh-Hant'?hk:cn;
   const names = new Map([
       ['极地先锋',['極地先鋒','Scout']],['冰湾领航·阿蓝',['阿藍','Skipper']],
@@ -134,8 +135,9 @@ export function createRaceUI({
     return value.match(/-\d+/)?.[0] || '✦';
   }
   function leaveRoom(){
-    attempt?.abort(); attempt=null; pending=''; latency='';
+    matching=false;attempt?.abort(); attempt=null; pending=''; latency='';
     invite.close();
+    waiting.reset();
     inRoomMatch=false;netRoom=null;
     netClient.disconnect();netStatusText='';
   }
@@ -179,7 +181,7 @@ export function createRaceUI({
         el.textContent=words('重新连接中…','重新連線中…','Reconnecting…');
       }
     },
-    onRoom: room => { pending=''; netRoom = room; if (lobby.open) updateOnlineStatusDom(); },
+    onRoom: room => { if(matching&&room.status==='lobby')return; pending=''; netRoom = room; if (lobby.open) updateOnlineStatusDom(); },
     onSnapshot: msg=>{if(inRoomMatch)onRoomFrame?.(msg);},
     onMatchStart: msg => {
       if(!lobby.open||loadout.mode!=='online')return;
@@ -187,7 +189,7 @@ export function createRaceUI({
       if(msg.protocol!==2||!seat||!['blue','red'].includes(seat.teamId)||![0,1,2].includes(seat.slotIndex)||!Array.isArray(msg.config?.players)){
         leaveRoom();netStatusText=words('请使用 4.0 版房间服','請使用 4.0 版房間伺服器','Use the 4.0 room server');updateOnlineStatusDom();return;
       }
-      invite.close(); inRoomMatch=true;
+      invite.close(); waiting.reset(); matching=false;inRoomMatch=true;
       lobby.close();
       onStartMatch?.({seed:msg.seed,mapId:msg.config.mapId,bossId:msg.config.bossId,
         players:msg.config.players, allyAiLevel:'lv3',enemyAiLevel:'lv3', onlineRoom:msg.code,
@@ -196,11 +198,20 @@ export function createRaceUI({
     onError: err => {
       pending='';
       const messages={
+        '目标队伍已满':words('对方已满，可申请换位','對方已滿，可申請換位','Team full. Request a swap.'),
+        '仅房主可操作':words('只有房主能修改','只有房主能修改','Host only'),
+        '换位请求已失效':words('换位请求已失效','換位請求已失效','Swap request expired'),
+        '已有换位请求':words('还有换位请求待确认','還有換位請求待確認','Swap already pending'),
+        '首领与地图不匹配':words('请重新选择 Boss','請重新選擇 Boss','Choose a different Boss'),
         '服务器已满':words('房间已满，请稍后再试','房間已滿，請稍後再試','Server busy. Try again soon.'),
         '房间不存在':words('找不到房间','找不到房間','Room not found'),
         '该房间对局已开始':words('比赛已开始','比賽已開始','Match in progress'),
         '房间已满 (6/6)':words('房间已满','房間已滿','Room full')
       };
+      if(netRoom?.waitingRoom){
+        waiting.error(Object.hasOwn(messages,err)?messages[err]:words('调整失败，请重试','調整失敗，請重試','Change failed. Try again.'));
+        return;
+      }
       netStatusText=Object.hasOwn(messages,err)?messages[err]:words('请检查房间地址和房间码','請檢查房間位址和房間碼','Check the server URL and room code.');
       if(lobby.open)updateOnlineStatusDom();
     },
@@ -610,6 +621,13 @@ export function createRaceUI({
   `;
   document.body.appendChild(resultDialog);
 
+  const waiting=createWaitingRoom({
+    lobby,net:netClient,words,displayName,getPack:()=>currentPack(),
+    onEnter:()=>showcase?.stop(),
+    onLeave:()=>{ if(lobby.open)requestAnimationFrame(()=>{
+      if(lobby.open&&!netRoom){showcase?.resize?.();showcase?.start?.();}
+    }); },
+  });
   function updateOnlineStatusDom() {
     const stEl = lobby.querySelector('#rl-net-status');
     const { t } = getRaceLocale(curLang());
@@ -630,7 +648,7 @@ export function createRaceUI({
     for(const id of ['rl-net-create','rl-net-join','rl-net-quick']){
       lobby.querySelector('#'+id).disabled=!!pending||!ready||!allowed||(id==='rl-net-join'&&!/^[A-Z0-9]{6}$/i.test(roomCodeVal.trim()));
     }
-    if(loadout.mode==='online'){
+    if(loadout.mode==='online'&&!netRoom?.waitingRoom){
       btn.disabled=!host||!ready;
       btn.textContent=joined?words('等待房主开赛','等待房主開賽','Waiting for host'):host?t.launchOnline:!ready?t.launchNeed.replace('{n}',String(DECK_SIZE-loadout.deck.length)):words('请先进入房间','請先進入房間','Join a room first');
     }
@@ -642,6 +660,8 @@ export function createRaceUI({
     exit.textContent=netRoom?words('离开房间','離開房間','Leave'):words('取消','取消','Cancel');
     for(const id of ['rl-net-quick','rl-net-join','rl-net-create','rl-room-code'])lobby.querySelector('#'+id).hidden=!!netRoom;
     lobby.querySelector('#rl-room-code').disabled=!!pending;
+    waiting.sync(netRoom,netClient.getState().playerId,t,latency);
+    if(netRoom?.waitingRoom)return;
     if(pending){stEl.textContent=pending;return;}
     if (netRoom) {
       const playing=netRoom.players?.find(p=>p.playerId===netClient.getState().playerId);
@@ -1284,7 +1304,7 @@ export function createRaceUI({
   lobby.querySelector('#rl-share').onclick=()=>{
     if(!netRoom)return;
     const url=new URL('https://koukou13661057977-sketch.github.io/penguin-homebound/');
-    url.search=new URLSearchParams({mode:'normal',lang:curLang()==='zh-Hans'?'zh':curLang(),room:netRoom.code});
+    url.search=new URLSearchParams({v:'4.0.0-room',mode:'normal',lang:curLang()==='zh-Hans'?'zh':curLang(),room:netRoom.code});
     const qr=qrcode(0,'M');qr.addData(url.href);qr.make();
     invite.querySelector('strong').textContent=netRoom.code;
     invite.querySelector('img').src=qr.createDataURL(6,24);
@@ -1321,7 +1341,7 @@ export function createRaceUI({
       if(op==='create')netClient.createRoom(pack,pack.mapId);
       if(op==='join')netClient.joinRoom(roomCodeVal,pack);
       if(op==='quick'){
-        pending=words('匹配中…','配對中…','Matching…');updateOnlineStatusDom();
+        matching=true;pending=words('匹配中…','配對中…','Matching…');updateOnlineStatusDom();
         netClient.quickMatch(pack,pack.mapId);
       }
     }catch{
